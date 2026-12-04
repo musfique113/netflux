@@ -1,7 +1,10 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../library/domain/entities/media_title.dart';
 import '../../../library/presentation/providers/library_providers.dart';
+import '../../../sync/presentation/providers/sync_providers.dart';
 import '../../domain/entities/watchlist_entry.dart';
 import '../../domain/repositories/watchlist_repository.dart';
 import '../../domain/usecases/watchlist_usecases.dart';
@@ -31,6 +34,7 @@ final Provider<IsWatchlisted> isWatchlistedProvider =
 class WatchlistNotifier extends AsyncNotifier<List<WatchlistEntry>> {
   @override
   Future<List<WatchlistEntry>> build() async {
+    ref.watch(syncVersionProvider);
     return ref.watch(getWatchlistProvider)();
   }
 
@@ -47,6 +51,18 @@ class WatchlistNotifier extends AsyncNotifier<List<WatchlistEntry>> {
       addedAt: DateTime.now(),
     );
     final bool saved = await ref.read(toggleWatchlistProvider)(entry);
+    if (saved) {
+      unawaited(
+        ref.read(syncEngineProvider).enqueueWatchlistAdd(entry),
+      );
+    } else {
+      unawaited(
+        ref.read(syncEngineProvider).enqueueWatchlistRemove(
+              entry.tmdbId,
+              entry.mediaType.name,
+            ),
+      );
+    }
     ref.invalidateSelf();
     return saved;
   }

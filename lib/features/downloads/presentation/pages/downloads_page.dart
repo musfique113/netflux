@@ -9,6 +9,7 @@ import '../../../library/presentation/providers/import_providers.dart';
 import '../../../library/presentation/widgets/manual_match_dialog.dart';
 import '../../../history/presentation/pages/history_page.dart';
 import '../../../playback/presentation/pages/player_page.dart';
+import '../../../sync/presentation/pages/account_page.dart';
 
 class DownloadsPage extends ConsumerStatefulWidget {
   const DownloadsPage({super.key});
@@ -33,6 +34,17 @@ class _DownloadsPageState extends ConsumerState<DownloadsPage> {
       appBar: AppBar(
         title: const Text('Downloads'),
         actions: <Widget>[
+          IconButton(
+            icon: const Icon(Icons.person),
+            tooltip: 'Account & sync',
+            onPressed: () {
+              Navigator.of(context).push(
+                MaterialPageRoute<void>(
+                  builder: (BuildContext context) => const AccountPage(),
+                ),
+              );
+            },
+          ),
           IconButton(
             icon: const Icon(Icons.history),
             tooltip: 'Playback history',

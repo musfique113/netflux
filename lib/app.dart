@@ -9,6 +9,7 @@ import 'features/downloads/presentation/pages/downloads_page.dart';
 import 'features/home/presentation/pages/home_page.dart';
 import 'features/mylist/presentation/pages/mylist_page.dart';
 import 'features/search/presentation/pages/search_page.dart';
+import 'features/sync/presentation/providers/sync_providers.dart';
 import 'features/tv/presentation/pages/tv_shell.dart';
 
 class NetfluxApp extends StatelessWidget {
@@ -30,6 +31,7 @@ class AppShell extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    ref.watch(syncControllerProvider);
     final AsyncValue<bool> tvMode = ref.watch(tvModeProvider);
     return tvMode.when(
       data: (bool isTv) => isTv ? const TvShell() : const PhoneShell(),

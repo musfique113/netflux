@@ -87,6 +87,21 @@ class WatchlistRows extends Table {
   Set<Column> get primaryKey => <Column>{tmdbId, mediaType};
 }
 
+@DataClassName('DbSyncOp')
+class PendingSyncOps extends Table {
+  TextColumn get key => text()();
+
+  TextColumn get kind => text()();
+
+  TextColumn get payload => text()();
+
+  DateTimeColumn get createdAt =>
+      dateTime().withDefault(currentDateAndTime)();
+
+  @override
+  Set<Column> get primaryKey => <Column>{key};
+}
+
 MediaTitle _rowToTitle(Title row) {
   final List<dynamic> genreJson =
       jsonDecode(row.genres) as List<dynamic>? ?? <dynamic>[];
@@ -128,7 +143,13 @@ MediaFile _rowToFile(DbMediaFile row) {
 }
 
 @DriftDatabase(
-  tables: <Type>[Titles, MediaFiles, PlaybackProgressRows, WatchlistRows],
+  tables: <Type>[
+    Titles,
+    MediaFiles,
+    PlaybackProgressRows,
+    WatchlistRows,
+    PendingSyncOps,
+  ],
 )
 class LibraryDatabase extends _$LibraryDatabase {
   LibraryDatabase() : super(driftDatabase(name: 'netflux-library'));
@@ -136,7 +157,7 @@ class LibraryDatabase extends _$LibraryDatabase {
   LibraryDatabase.forTesting(super.executor);
 
   @override
-  int get schemaVersion => 3;
+  int get schemaVersion => 4;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -147,6 +168,9 @@ class LibraryDatabase extends _$LibraryDatabase {
           }
           if (from < 3) {
             await m.createTable(watchlistRows);
+          }
+          if (from < 4) {
+            await m.createTable(pendingSyncOps);
           }
         },
       );
@@ -332,6 +356,40 @@ class LibraryDatabase extends _$LibraryDatabase {
           ..limit(1))
         .getSingleOrNull();
     return row != null;
+  }
+
+  Future<void> enqueueSyncOp(
+    String key,
+    String kind,
+    String payload,
+  ) async {
+    await into(pendingSyncOps).insertOnConflictUpdate(
+      PendingSyncOpsCompanion(
+        key: Value<String>(key),
+        kind: Value<String>(kind),
+        payload: Value<String>(payload),
+        createdAt: Value<DateTime>(DateTime.now()),
+      ),
+    );
+  }
+
+  Future<List<DbSyncOp>> queuedSyncOps() async {
+    return (select(pendingSyncOps)
+          ..orderBy(<OrderClauseGenerator<PendingSyncOps>>[
+            (PendingSyncOps t) => OrderingTerm.asc(t.createdAt),
+          ]))
+        .get();
+  }
+
+  Future<void> deleteSyncOp(String key) async {
+    await (delete(pendingSyncOps)..where(
+          (PendingSyncOps t) => t.key.equals(key),
+        ))
+        .go();
+  }
+
+  Future<void> clearSyncOps() async {
+    await delete(pendingSyncOps).go();
   }
 }
 

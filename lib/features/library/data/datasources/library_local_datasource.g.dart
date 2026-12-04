@@ -1885,6 +1885,315 @@ class WatchlistRowsCompanion extends UpdateCompanion<DbWatchlistEntry> {
   }
 }
 
+class $PendingSyncOpsTable extends PendingSyncOps
+    with TableInfo<$PendingSyncOpsTable, DbSyncOp> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $PendingSyncOpsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _keyMeta = const VerificationMeta('key');
+  @override
+  late final GeneratedColumn<String> key = GeneratedColumn<String>(
+    'key',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _kindMeta = const VerificationMeta('kind');
+  @override
+  late final GeneratedColumn<String> kind = GeneratedColumn<String>(
+    'kind',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _payloadMeta = const VerificationMeta(
+    'payload',
+  );
+  @override
+  late final GeneratedColumn<String> payload = GeneratedColumn<String>(
+    'payload',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _createdAtMeta = const VerificationMeta(
+    'createdAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> createdAt = GeneratedColumn<DateTime>(
+    'created_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: false,
+    defaultValue: currentDateAndTime,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [key, kind, payload, createdAt];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'pending_sync_ops';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<DbSyncOp> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('key')) {
+      context.handle(
+        _keyMeta,
+        key.isAcceptableOrUnknown(data['key']!, _keyMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_keyMeta);
+    }
+    if (data.containsKey('kind')) {
+      context.handle(
+        _kindMeta,
+        kind.isAcceptableOrUnknown(data['kind']!, _kindMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_kindMeta);
+    }
+    if (data.containsKey('payload')) {
+      context.handle(
+        _payloadMeta,
+        payload.isAcceptableOrUnknown(data['payload']!, _payloadMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_payloadMeta);
+    }
+    if (data.containsKey('created_at')) {
+      context.handle(
+        _createdAtMeta,
+        createdAt.isAcceptableOrUnknown(data['created_at']!, _createdAtMeta),
+      );
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {key};
+  @override
+  DbSyncOp map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return DbSyncOp(
+      key: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}key'],
+      )!,
+      kind: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}kind'],
+      )!,
+      payload: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}payload'],
+      )!,
+      createdAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}created_at'],
+      )!,
+    );
+  }
+
+  @override
+  $PendingSyncOpsTable createAlias(String alias) {
+    return $PendingSyncOpsTable(attachedDatabase, alias);
+  }
+}
+
+class DbSyncOp extends DataClass implements Insertable<DbSyncOp> {
+  final String key;
+  final String kind;
+  final String payload;
+  final DateTime createdAt;
+  const DbSyncOp({
+    required this.key,
+    required this.kind,
+    required this.payload,
+    required this.createdAt,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['key'] = Variable<String>(key);
+    map['kind'] = Variable<String>(kind);
+    map['payload'] = Variable<String>(payload);
+    map['created_at'] = Variable<DateTime>(createdAt);
+    return map;
+  }
+
+  PendingSyncOpsCompanion toCompanion(bool nullToAbsent) {
+    return PendingSyncOpsCompanion(
+      key: Value(key),
+      kind: Value(kind),
+      payload: Value(payload),
+      createdAt: Value(createdAt),
+    );
+  }
+
+  factory DbSyncOp.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return DbSyncOp(
+      key: serializer.fromJson<String>(json['key']),
+      kind: serializer.fromJson<String>(json['kind']),
+      payload: serializer.fromJson<String>(json['payload']),
+      createdAt: serializer.fromJson<DateTime>(json['createdAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'key': serializer.toJson<String>(key),
+      'kind': serializer.toJson<String>(kind),
+      'payload': serializer.toJson<String>(payload),
+      'createdAt': serializer.toJson<DateTime>(createdAt),
+    };
+  }
+
+  DbSyncOp copyWith({
+    String? key,
+    String? kind,
+    String? payload,
+    DateTime? createdAt,
+  }) => DbSyncOp(
+    key: key ?? this.key,
+    kind: kind ?? this.kind,
+    payload: payload ?? this.payload,
+    createdAt: createdAt ?? this.createdAt,
+  );
+  DbSyncOp copyWithCompanion(PendingSyncOpsCompanion data) {
+    return DbSyncOp(
+      key: data.key.present ? data.key.value : this.key,
+      kind: data.kind.present ? data.kind.value : this.kind,
+      payload: data.payload.present ? data.payload.value : this.payload,
+      createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('DbSyncOp(')
+          ..write('key: $key, ')
+          ..write('kind: $kind, ')
+          ..write('payload: $payload, ')
+          ..write('createdAt: $createdAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(key, kind, payload, createdAt);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is DbSyncOp &&
+          other.key == this.key &&
+          other.kind == this.kind &&
+          other.payload == this.payload &&
+          other.createdAt == this.createdAt);
+}
+
+class PendingSyncOpsCompanion extends UpdateCompanion<DbSyncOp> {
+  final Value<String> key;
+  final Value<String> kind;
+  final Value<String> payload;
+  final Value<DateTime> createdAt;
+  final Value<int> rowid;
+  const PendingSyncOpsCompanion({
+    this.key = const Value.absent(),
+    this.kind = const Value.absent(),
+    this.payload = const Value.absent(),
+    this.createdAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  PendingSyncOpsCompanion.insert({
+    required String key,
+    required String kind,
+    required String payload,
+    this.createdAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  }) : key = Value(key),
+       kind = Value(kind),
+       payload = Value(payload);
+  static Insertable<DbSyncOp> custom({
+    Expression<String>? key,
+    Expression<String>? kind,
+    Expression<String>? payload,
+    Expression<DateTime>? createdAt,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (key != null) 'key': key,
+      if (kind != null) 'kind': kind,
+      if (payload != null) 'payload': payload,
+      if (createdAt != null) 'created_at': createdAt,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  PendingSyncOpsCompanion copyWith({
+    Value<String>? key,
+    Value<String>? kind,
+    Value<String>? payload,
+    Value<DateTime>? createdAt,
+    Value<int>? rowid,
+  }) {
+    return PendingSyncOpsCompanion(
+      key: key ?? this.key,
+      kind: kind ?? this.kind,
+      payload: payload ?? this.payload,
+      createdAt: createdAt ?? this.createdAt,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (key.present) {
+      map['key'] = Variable<String>(key.value);
+    }
+    if (kind.present) {
+      map['kind'] = Variable<String>(kind.value);
+    }
+    if (payload.present) {
+      map['payload'] = Variable<String>(payload.value);
+    }
+    if (createdAt.present) {
+      map['created_at'] = Variable<DateTime>(createdAt.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('PendingSyncOpsCompanion(')
+          ..write('key: $key, ')
+          ..write('kind: $kind, ')
+          ..write('payload: $payload, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
 abstract class _$LibraryDatabase extends GeneratedDatabase {
   _$LibraryDatabase(QueryExecutor e) : super(e);
   $LibraryDatabaseManager get managers => $LibraryDatabaseManager(this);
@@ -1893,6 +2202,7 @@ abstract class _$LibraryDatabase extends GeneratedDatabase {
   late final $PlaybackProgressRowsTable playbackProgressRows =
       $PlaybackProgressRowsTable(this);
   late final $WatchlistRowsTable watchlistRows = $WatchlistRowsTable(this);
+  late final $PendingSyncOpsTable pendingSyncOps = $PendingSyncOpsTable(this);
   @override
   Iterable<TableInfo<Table, Object?>> get allTables =>
       allSchemaEntities.whereType<TableInfo<Table, Object?>>();
@@ -1902,6 +2212,7 @@ abstract class _$LibraryDatabase extends GeneratedDatabase {
     mediaFiles,
     playbackProgressRows,
     watchlistRows,
+    pendingSyncOps,
   ];
 }
 
@@ -3125,6 +3436,198 @@ typedef $$WatchlistRowsTableProcessedTableManager =
       DbWatchlistEntry,
       PrefetchHooks Function()
     >;
+typedef $$PendingSyncOpsTableCreateCompanionBuilder =
+    PendingSyncOpsCompanion Function({
+      required String key,
+      required String kind,
+      required String payload,
+      Value<DateTime> createdAt,
+      Value<int> rowid,
+    });
+typedef $$PendingSyncOpsTableUpdateCompanionBuilder =
+    PendingSyncOpsCompanion Function({
+      Value<String> key,
+      Value<String> kind,
+      Value<String> payload,
+      Value<DateTime> createdAt,
+      Value<int> rowid,
+    });
+
+class $$PendingSyncOpsTableFilterComposer
+    extends Composer<_$LibraryDatabase, $PendingSyncOpsTable> {
+  $$PendingSyncOpsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get key => $composableBuilder(
+    column: $table.key,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get kind => $composableBuilder(
+    column: $table.kind,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get payload => $composableBuilder(
+    column: $table.payload,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$PendingSyncOpsTableOrderingComposer
+    extends Composer<_$LibraryDatabase, $PendingSyncOpsTable> {
+  $$PendingSyncOpsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get key => $composableBuilder(
+    column: $table.key,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get kind => $composableBuilder(
+    column: $table.kind,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get payload => $composableBuilder(
+    column: $table.payload,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$PendingSyncOpsTableAnnotationComposer
+    extends Composer<_$LibraryDatabase, $PendingSyncOpsTable> {
+  $$PendingSyncOpsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get key =>
+      $composableBuilder(column: $table.key, builder: (column) => column);
+
+  GeneratedColumn<String> get kind =>
+      $composableBuilder(column: $table.kind, builder: (column) => column);
+
+  GeneratedColumn<String> get payload =>
+      $composableBuilder(column: $table.payload, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get createdAt =>
+      $composableBuilder(column: $table.createdAt, builder: (column) => column);
+}
+
+class $$PendingSyncOpsTableTableManager
+    extends
+        RootTableManager<
+          _$LibraryDatabase,
+          $PendingSyncOpsTable,
+          DbSyncOp,
+          $$PendingSyncOpsTableFilterComposer,
+          $$PendingSyncOpsTableOrderingComposer,
+          $$PendingSyncOpsTableAnnotationComposer,
+          $$PendingSyncOpsTableCreateCompanionBuilder,
+          $$PendingSyncOpsTableUpdateCompanionBuilder,
+          (
+            DbSyncOp,
+            BaseReferences<_$LibraryDatabase, $PendingSyncOpsTable, DbSyncOp>,
+          ),
+          DbSyncOp,
+          PrefetchHooks Function()
+        > {
+  $$PendingSyncOpsTableTableManager(
+    _$LibraryDatabase db,
+    $PendingSyncOpsTable table,
+  ) : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$PendingSyncOpsTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$PendingSyncOpsTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$PendingSyncOpsTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<String> key = const Value.absent(),
+                Value<String> kind = const Value.absent(),
+                Value<String> payload = const Value.absent(),
+                Value<DateTime> createdAt = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => PendingSyncOpsCompanion(
+                key: key,
+                kind: kind,
+                payload: payload,
+                createdAt: createdAt,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String key,
+                required String kind,
+                required String payload,
+                Value<DateTime> createdAt = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => PendingSyncOpsCompanion.insert(
+                key: key,
+                kind: kind,
+                payload: payload,
+                createdAt: createdAt,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$PendingSyncOpsTable, DbSyncOp>(table),
+                  BaseReferences<
+                    _$LibraryDatabase,
+                    $PendingSyncOpsTable,
+                    DbSyncOp
+                  >(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$PendingSyncOpsTableProcessedTableManager =
+    ProcessedTableManager<
+      _$LibraryDatabase,
+      $PendingSyncOpsTable,
+      DbSyncOp,
+      $$PendingSyncOpsTableFilterComposer,
+      $$PendingSyncOpsTableOrderingComposer,
+      $$PendingSyncOpsTableAnnotationComposer,
+      $$PendingSyncOpsTableCreateCompanionBuilder,
+      $$PendingSyncOpsTableUpdateCompanionBuilder,
+      (
+        DbSyncOp,
+        BaseReferences<_$LibraryDatabase, $PendingSyncOpsTable, DbSyncOp>,
+      ),
+      DbSyncOp,
+      PrefetchHooks Function()
+    >;
 
 class $LibraryDatabaseManager {
   final _$LibraryDatabase _db;
@@ -3137,4 +3640,6 @@ class $LibraryDatabaseManager {
       $$PlaybackProgressRowsTableTableManager(_db, _db.playbackProgressRows);
   $$WatchlistRowsTableTableManager get watchlistRows =>
       $$WatchlistRowsTableTableManager(_db, _db.watchlistRows);
+  $$PendingSyncOpsTableTableManager get pendingSyncOps =>
+      $$PendingSyncOpsTableTableManager(_db, _db.pendingSyncOps);
 }

@@ -7,6 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../library/domain/entities/media_file.dart';
 import '../../../library/domain/entities/media_title.dart';
 import '../../../library/presentation/providers/library_providers.dart';
+import '../../../sync/presentation/providers/sync_providers.dart';
 import '../../domain/entities/continue_watching_item.dart';
 import '../../domain/entities/history_item.dart';
 import '../../domain/entities/playback_progress.dart';
@@ -78,6 +79,7 @@ final Provider<GetAllProgress> getAllProgressProvider =
 
 final FutureProvider<List<HistoryItem>> playbackHistoryProvider =
     FutureProvider<List<HistoryItem>>((Ref ref) async {
+  ref.watch(syncVersionProvider);
   final GetPlaybackHistory getHistory =
       ref.watch(getPlaybackHistoryProvider);
   return getHistory();
@@ -85,12 +87,14 @@ final FutureProvider<List<HistoryItem>> playbackHistoryProvider =
 
 final FutureProvider<Map<int, PlaybackProgress>> allProgressProvider =
     FutureProvider<Map<int, PlaybackProgress>>((Ref ref) async {
+  ref.watch(syncVersionProvider);
   final GetAllProgress getAllProgress = ref.watch(getAllProgressProvider);
   return getAllProgress();
 });
 
 final FutureProvider<Map<int, PlaybackProgress>> titleProgressProvider =
     FutureProvider<Map<int, PlaybackProgress>>((Ref ref) async {
+  ref.watch(syncVersionProvider);
   final Map<int, PlaybackProgress> byFile =
       await ref.watch(allProgressProvider.future);
   final List<MediaFile> files =
@@ -117,6 +121,7 @@ final FutureProvider<Map<int, PlaybackProgress>> titleProgressProvider =
 
 final FutureProvider<List<ContinueWatchingItem>> continueWatchingProvider =
     FutureProvider<List<ContinueWatchingItem>>((Ref ref) async {
+  ref.watch(syncVersionProvider);
   final GetContinueWatching getContinueWatching =
       ref.watch(getContinueWatchingProvider);
   return getContinueWatching();
@@ -253,16 +258,22 @@ class PlayerNotifier extends Notifier<PlayerUiState> {
     }
     final int positionMs = playback.position.inMilliseconds;
     final int durationMs = playback.duration.inMilliseconds;
-    await ref.read(savePlaybackProgressProvider)(
-      PlaybackProgress(
-        mediaFileId: file!.id!,
-        positionMs: positionMs,
-        durationMs: durationMs,
-        completed: PlaybackMath.isCompleted(positionMs, durationMs),
-        updatedAt: DateTime.now(),
-      ),
+    final PlaybackProgress progress = PlaybackProgress(
+      mediaFileId: file!.id!,
+      positionMs: positionMs,
+      durationMs: durationMs,
+      completed: PlaybackMath.isCompleted(positionMs, durationMs),
+      updatedAt: DateTime.now(),
     );
+    await ref.read(savePlaybackProgressProvider)(progress);
+    unawaited(ref.read(syncEngineProvider).enqueueProgress(progress));
     ref.invalidate(continueWatchingProvider);
+  }
+
+  Future<void> _enqueuePreferences() async {
+    final PlaybackPreferences prefs =
+        await ref.read(playbackPreferencesStoreProvider).load();
+    unawaited(ref.read(syncEngineProvider).enqueuePreferences(prefs));
   }
 
   Future<void> close() async {
@@ -314,22 +325,27 @@ class PlayerNotifier extends Notifier<PlayerUiState> {
 
   Future<void> setRate(double rate) async {
     await _service.setRate(rate);
+    unawaited(_enqueuePreferences());
   }
 
   Future<void> setAudioTrack(String trackId) async {
     await _service.setAudioTrack(trackId);
+    unawaited(_enqueuePreferences());
   }
 
   Future<void> setSubtitleTrack(String trackId) async {
     await _service.setSubtitleTrack(trackId);
+    unawaited(_enqueuePreferences());
   }
 
   Future<void> setSubtitleStyle(SubtitleStyle style) async {
     await _service.setSubtitleStyle(style);
+    unawaited(_enqueuePreferences());
   }
 
   Future<void> setFit(VideoFit fit) async {
     await _service.setFit(fit);
+    unawaited(_enqueuePreferences());
   }
 
   Future<void> enterPip() async {
