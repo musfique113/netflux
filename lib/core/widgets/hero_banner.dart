@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../features/library/domain/entities/media_title.dart';
 import '../../../features/watchlist/domain/entities/watchlist_entry.dart';
 import '../../../features/watchlist/presentation/providers/watchlist_providers.dart';
+import '../layout/app_breakpoints.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_spacing.dart';
 import '../theme/app_text_styles.dart';
@@ -21,7 +22,8 @@ class HeroBanner extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final List<WatchlistEntry> entries =
         ref.watch(watchlistProvider).value ?? <WatchlistEntry>[];
-    final bool saved = title.tmdbId != null &&
+    final bool saved =
+        title.tmdbId != null &&
         entries.any(
           (WatchlistEntry entry) =>
               entry.tmdbId == title.tmdbId &&
@@ -36,7 +38,9 @@ class HeroBanner extends ConsumerWidget {
     return GestureDetector(
       onTap: () => showTitleDetails(context, title),
       child: Container(
-        height: AppSpacing.heroHeight,
+        height: heroHeightFor(
+          breakpointForWidth(MediaQuery.sizeOf(context).width),
+        ),
         width: double.infinity,
         color: _fallbackColor,
         child: Stack(
@@ -117,10 +121,7 @@ class HeroBanner extends ConsumerWidget {
                               ),
                             ),
                           ),
-                          icon: Icon(
-                            saved ? Icons.check : Icons.add,
-                            size: 18,
-                          ),
+                          icon: Icon(saved ? Icons.check : Icons.add, size: 18),
                           label: Text(
                             saved ? 'In My List' : 'My List',
                             style: AppTextStyles.button,
@@ -132,7 +133,9 @@ class HeroBanner extends ConsumerWidget {
                         onPressed: () => showTitleDetails(context, title),
                         style: OutlinedButton.styleFrom(
                           foregroundColor: AppColors.primaryText,
-                          side: const BorderSide(color: AppColors.secondaryText),
+                          side: const BorderSide(
+                            color: AppColors.secondaryText,
+                          ),
                           padding: const EdgeInsets.symmetric(
                             horizontal: AppSpacing.lg,
                             vertical: AppSpacing.md,
@@ -143,7 +146,10 @@ class HeroBanner extends ConsumerWidget {
                             ),
                           ),
                         ),
-                        child: const Text('More Info', style: AppTextStyles.button),
+                        child: const Text(
+                          'More Info',
+                          style: AppTextStyles.button,
+                        ),
                       ),
                     ],
                   ),

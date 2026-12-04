@@ -14,6 +14,7 @@ import '../providers/home_providers.dart';
 import '../../../watchlist/domain/entities/watchlist_entry.dart';
 import '../../../watchlist/presentation/providers/watchlist_providers.dart';
 import '../../../../core/constants/demo_titles.dart';
+import '../../../../core/layout/app_breakpoints.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/theme/app_text_styles.dart';
@@ -28,16 +29,19 @@ class HomePage extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final AsyncValue<List<MediaTitle>> trendingAsync =
-        ref.watch(trendingProvider);
-    final AsyncValue<List<MediaTitle>> libraryAsync =
-        ref.watch(libraryTitlesProvider);
-    final List<MediaTitle> demoTrending =
-        trendingTitles.map((DemoTitle d) => d.toMediaTitle()).toList();
-    final List<MediaTitle> trending =
-        trendingAsync.value ?? demoTrending;
-    final MediaTitle featured =
-        trending.isNotEmpty ? trending.first : featuredTitle.toMediaTitle();
+    final AsyncValue<List<MediaTitle>> trendingAsync = ref.watch(
+      trendingProvider,
+    );
+    final AsyncValue<List<MediaTitle>> libraryAsync = ref.watch(
+      libraryTitlesProvider,
+    );
+    final List<MediaTitle> demoTrending = trendingTitles
+        .map((DemoTitle d) => d.toMediaTitle())
+        .toList();
+    final List<MediaTitle> trending = trendingAsync.value ?? demoTrending;
+    final MediaTitle featured = trending.isNotEmpty
+        ? trending.first
+        : featuredTitle.toMediaTitle();
     final List<MediaTitle> library = libraryAsync.value ?? <MediaTitle>[];
     final List<ContinueWatchingItem> continueWatching =
         ref.watch(continueWatchingProvider).value ?? <ContinueWatchingItem>[];
@@ -46,25 +50,32 @@ class HomePage extends ConsumerWidget {
     final List<MediaTitle> recentlyWatched = _recentlyWatchedTitles(history);
     final Map<int, PlaybackProgress> titleProgress =
         ref.watch(titleProgressProvider).value ?? <int, PlaybackProgress>{};
-    final List<MediaTitle> libraryWithProgress = library.map(
-      (MediaTitle title) {
-        final PlaybackProgress? progress =
-            title.dbId == null ? null : titleProgress[title.dbId!];
-        if (progress == null) {
-          return title;
-        }
-        return title.copyWith(
-          progress: progress.fraction,
-          completed: progress.completed,
-        );
-      },
-    ).toList();
+    final List<MediaTitle> libraryWithProgress = library.map((
+      MediaTitle title,
+    ) {
+      final PlaybackProgress? progress = title.dbId == null
+          ? null
+          : titleProgress[title.dbId!];
+      if (progress == null) {
+        return title;
+      }
+      return title.copyWith(
+        progress: progress.fraction,
+        completed: progress.completed,
+      );
+    }).toList();
     final List<MediaTitle> recommendations =
         ref.watch(recommendationsProvider).value ?? <MediaTitle>[];
-    final List<MediaTitle> myList = (ref.watch(watchlistProvider).value ??
-            <WatchlistEntry>[])
-        .map((WatchlistEntry entry) => entry.toMediaTitle())
-        .toList();
+    final List<MediaTitle> myList =
+        (ref.watch(watchlistProvider).value ?? <WatchlistEntry>[])
+            .map((WatchlistEntry entry) => entry.toMediaTitle())
+            .toList();
+    final AppBreakpoint breakpoint = breakpointForWidth(
+      MediaQuery.sizeOf(context).width,
+    );
+    final double posterWidth = posterWidthFor(breakpoint);
+    final double maxWidth = maxContentWidthFor(breakpoint);
+    final double rowHeight = posterWidth / AppSpacing.posterAspectRatio + 52;
     return CustomScrollView(
       slivers: <Widget>[
         SliverAppBar(
@@ -84,74 +95,107 @@ class HomePage extends ConsumerWidget {
             children: <Widget>[
               HeroBanner(title: featured),
               const SizedBox(height: AppSpacing.xl),
-              ContentRow(title: 'Trending Now', titles: trending),
-              const SizedBox(height: AppSpacing.xl),
-              if (library.isNotEmpty) ...<Widget>[
-                ContentRow(
-                  title: 'My Library',
-                  titles: libraryWithProgress,
-                ),
-                const SizedBox(height: AppSpacing.xl),
-              ],
-              if (continueWatching.isNotEmpty) ...<Widget>[
-                _ContinueWatchingRow(items: continueWatching),
-                const SizedBox(height: AppSpacing.xl),
-              ],
-              if (recentlyWatched.isNotEmpty) ...<Widget>[
-                ContentRow(
-                  title: 'Recently Watched',
-                  titles: recentlyWatched,
-                ),
-                const SizedBox(height: AppSpacing.xl),
-              ],
-              if (history.isNotEmpty && recommendations.isNotEmpty) ...<Widget>[
-                ContentRow(
-                  title: 'Because you watched',
-                  titles: recommendations,
-                ),
-                const SizedBox(height: AppSpacing.xl),
-              ],
-              if (myList.isEmpty)
-                const Padding(
-                  padding: EdgeInsets.symmetric(horizontal: AppSpacing.lg),
+              Center(
+                child: ConstrainedBox(
+                  constraints: BoxConstraints(
+                    maxWidth: maxWidth.isFinite ? maxWidth : double.infinity,
+                  ),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: <Widget>[
-                      Text('My List', style: AppTextStyles.headline),
-                      SizedBox(height: AppSpacing.sm),
-                      Text(
-                        'Nothing saved yet — tap My List on any title to keep it here.',
-                        style: AppTextStyles.bodySecondary,
+                      ContentRow(
+                        title: 'Trending Now',
+                        titles: trending,
+                        posterWidth: posterWidth,
                       ),
+                      const SizedBox(height: AppSpacing.xl),
+                      if (library.isNotEmpty) ...<Widget>[
+                        ContentRow(
+                          title: 'My Library',
+                          titles: libraryWithProgress,
+                          posterWidth: posterWidth,
+                        ),
+                        const SizedBox(height: AppSpacing.xl),
+                      ],
+                      if (continueWatching.isNotEmpty) ...<Widget>[
+                        _ContinueWatchingRow(
+                          items: continueWatching,
+                          posterWidth: posterWidth,
+                        ),
+                        const SizedBox(height: AppSpacing.xl),
+                      ],
+                      if (recentlyWatched.isNotEmpty) ...<Widget>[
+                        ContentRow(
+                          title: 'Recently Watched',
+                          titles: recentlyWatched,
+                          posterWidth: posterWidth,
+                        ),
+                        const SizedBox(height: AppSpacing.xl),
+                      ],
+                      if (history.isNotEmpty &&
+                          recommendations.isNotEmpty) ...<Widget>[
+                        ContentRow(
+                          title: 'Because you watched',
+                          titles: recommendations,
+                          posterWidth: posterWidth,
+                        ),
+                        const SizedBox(height: AppSpacing.xl),
+                      ],
+                      if (myList.isEmpty)
+                        const Padding(
+                          padding: EdgeInsets.symmetric(
+                            horizontal: AppSpacing.lg,
+                          ),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: <Widget>[
+                              Text('My List', style: AppTextStyles.headline),
+                              SizedBox(height: AppSpacing.sm),
+                              Text(
+                                'Nothing saved yet — tap My List on any title to keep it here.',
+                                style: AppTextStyles.bodySecondary,
+                              ),
+                            ],
+                          ),
+                        )
+                      else
+                        Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: <Widget>[
+                            const Padding(
+                              padding: EdgeInsets.symmetric(
+                                horizontal: AppSpacing.lg,
+                              ),
+                              child: Text(
+                                'My List',
+                                style: AppTextStyles.headline,
+                              ),
+                            ),
+                            const SizedBox(height: AppSpacing.sm),
+                            SizedBox(
+                              height: rowHeight,
+                              child: ListView.separated(
+                                scrollDirection: Axis.horizontal,
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: AppSpacing.lg,
+                                ),
+                                itemCount: myList.length,
+                                separatorBuilder: (_, _) =>
+                                    const SizedBox(width: AppSpacing.md),
+                                itemBuilder: (BuildContext context, int index) {
+                                  return PosterCard(
+                                    title: myList[index],
+                                    width: posterWidth,
+                                  );
+                                },
+                              ),
+                            ),
+                          ],
+                        ),
                     ],
                   ),
-                )
-              else
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: <Widget>[
-                    const Padding(
-                      padding: EdgeInsets.symmetric(horizontal: AppSpacing.lg),
-                      child: Text('My List', style: AppTextStyles.headline),
-                    ),
-                    const SizedBox(height: AppSpacing.sm),
-                    SizedBox(
-                      height: 232,
-                      child: ListView.separated(
-                        scrollDirection: Axis.horizontal,
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: AppSpacing.lg,
-                        ),
-                        itemCount: myList.length,
-                        separatorBuilder: (_, _) =>
-                            const SizedBox(width: AppSpacing.md),
-                        itemBuilder: (BuildContext context, int index) {
-                          return PosterCard(title: myList[index]);
-                        },
-                      ),
-                    ),
-                  ],
                 ),
+              ),
               const SizedBox(height: AppSpacing.xxl),
             ],
           ),
@@ -186,9 +230,14 @@ List<MediaTitle> _recentlyWatchedTitles(List<HistoryItem> history) {
   return titles;
 }
 
-class _ContinueWatchingRow extends StatelessWidget {  const _ContinueWatchingRow({required this.items});
+class _ContinueWatchingRow extends StatelessWidget {
+  const _ContinueWatchingRow({
+    required this.items,
+    this.posterWidth = AppSpacing.posterWidth,
+  });
 
   final List<ContinueWatchingItem> items;
+  final double posterWidth;
 
   @override
   Widget build(BuildContext context) {
@@ -201,18 +250,17 @@ class _ContinueWatchingRow extends StatelessWidget {  const _ContinueWatchingRow
         ),
         const SizedBox(height: AppSpacing.sm),
         SizedBox(
-          height: 232,
+          height: posterWidth / AppSpacing.posterAspectRatio + 52,
           child: ListView.separated(
             scrollDirection: Axis.horizontal,
             padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
             itemCount: items.length,
-            separatorBuilder: (_, _) =>
-                const SizedBox(width: AppSpacing.md),
+            separatorBuilder: (_, _) => const SizedBox(width: AppSpacing.md),
             itemBuilder: (BuildContext context, int index) {
               final ContinueWatchingItem item = items[index];
               final String? posterUrl = item.title?.posterUrl;
-              final int remainingMs = item.progress.durationMs -
-                  item.progress.positionMs;
+              final int remainingMs =
+                  item.progress.durationMs - item.progress.positionMs;
               final String remaining = remainingMs > 0
                   ? '${formatDuration(Duration(milliseconds: remainingMs))} left'
                   : 'Almost done';
@@ -220,15 +268,13 @@ class _ContinueWatchingRow extends StatelessWidget {  const _ContinueWatchingRow
                 onTap: () {
                   Navigator.of(context).push(
                     MaterialPageRoute<void>(
-                      builder: (BuildContext context) => PlayerPage(
-                        file: item.file,
-                        title: item.title,
-                      ),
+                      builder: (BuildContext context) =>
+                          PlayerPage(file: item.file, title: item.title),
                     ),
                   );
                 },
                 child: SizedBox(
-                  width: AppSpacing.posterWidth,
+                  width: posterWidth,
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: <Widget>[
@@ -245,9 +291,8 @@ class _ContinueWatchingRow extends StatelessWidget {  const _ContinueWatchingRow
                                 CachedNetworkImage(
                                   imageUrl: posterUrl,
                                   fit: BoxFit.cover,
-                                  placeholder: (_, _) => Container(
-                                    color: AppColors.card,
-                                  ),
+                                  placeholder: (_, _) =>
+                                      Container(color: AppColors.card),
                                   errorWidget: (_, _, _) => Container(
                                     color: AppColors.card,
                                     child: Center(
@@ -282,8 +327,8 @@ class _ContinueWatchingRow extends StatelessWidget {  const _ContinueWatchingRow
                                   backgroundColor: AppColors.progressTrack,
                                   valueColor:
                                       const AlwaysStoppedAnimation<Color>(
-                                    AppColors.progressValue,
-                                  ),
+                                        AppColors.progressValue,
+                                      ),
                                 ),
                               ),
                             ],

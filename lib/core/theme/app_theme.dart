@@ -28,7 +28,10 @@ class AppTheme {
         backgroundColor: AppColors.surface,
         selectedItemColor: AppColors.primaryText,
         unselectedItemColor: AppColors.mutedText,
-        selectedLabelStyle: TextStyle(fontSize: 11, fontWeight: FontWeight.w600),
+        selectedLabelStyle: TextStyle(
+          fontSize: 11,
+          fontWeight: FontWeight.w600,
+        ),
         unselectedLabelStyle: TextStyle(fontSize: 11),
         type: BottomNavigationBarType.fixed,
         elevation: 8,
@@ -42,6 +45,7 @@ class AppTheme {
         labelLarge: AppTextStyles.button,
       ),
       dividerColor: AppColors.divider,
+      focusColor: AppColors.accent.withValues(alpha: 0.35),
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
         fillColor: AppColors.card,
@@ -50,7 +54,10 @@ class AppTheme {
           borderRadius: BorderRadius.circular(8),
           borderSide: BorderSide.none,
         ),
-        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+        contentPadding: const EdgeInsets.symmetric(
+          horizontal: 16,
+          vertical: 12,
+        ),
       ),
     );
   }
