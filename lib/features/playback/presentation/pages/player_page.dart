@@ -739,6 +739,7 @@ class _PlayerPageState extends ConsumerState<PlayerPage> {
                                 pipButtonFocusNode: _pipFocusNode,
                                 toolsButtonFocusNode: _toolsFocusNode,
                                 onBack: () => unawaited(_leavePlayer()),
+                                onKeepAlive: notifier.showControls,
                                 onInteractionStart:
                                     notifier.beginControlsInteraction,
                                 onInteractionEnd:
@@ -841,7 +842,7 @@ class _PlayerPageState extends ConsumerState<PlayerPage> {
   }
 }
 
-class PlayerControlsOverlay extends StatelessWidget {
+class PlayerControlsOverlay extends StatefulWidget {
   const PlayerControlsOverlay({
     required this.uiState,
     required this.onBack,
@@ -861,6 +862,7 @@ class PlayerControlsOverlay extends StatelessWidget {
     this.onToggleRemainingTime,
     this.onPrevEpisode,
     this.onNextEpisode,
+    this.onKeepAlive,
     this.onInteractionStart,
     this.onInteractionEnd,
     this.tvMode = false,
@@ -892,6 +894,7 @@ class PlayerControlsOverlay extends StatelessWidget {
   final VoidCallback? onToggleRemainingTime;
   final VoidCallback? onPrevEpisode;
   final VoidCallback? onNextEpisode;
+  final VoidCallback? onKeepAlive;
   final VoidCallback? onInteractionStart;
   final VoidCallback? onInteractionEnd;
   final bool tvMode;
@@ -902,6 +905,44 @@ class PlayerControlsOverlay extends StatelessWidget {
   final FocusNode? fitButtonFocusNode;
   final FocusNode? pipButtonFocusNode;
   final FocusNode? toolsButtonFocusNode;
+
+  @override
+  State<PlayerControlsOverlay> createState() => _PlayerControlsOverlayState();
+}
+
+class _PlayerControlsOverlayState extends State<PlayerControlsOverlay> {
+  double? _scrubFraction;
+
+  PlayerUiState get uiState => widget.uiState;
+  VoidCallback get onBack => widget.onBack;
+  VoidCallback get onTogglePlay => widget.onTogglePlay;
+  void Function(Duration offset) get onSeekBy => widget.onSeekBy;
+  void Function(Duration position) get onSeekTo => widget.onSeekTo;
+  void Function(double rate) get onSetRate => widget.onSetRate;
+  void Function(String trackId) get onSetAudioTrack => widget.onSetAudioTrack;
+  void Function(String trackId) get onSetSubtitleTrack =>
+      widget.onSetSubtitleTrack;
+  VoidCallback get onSetFit => widget.onSetFit;
+  VoidCallback get onEnterPip => widget.onEnterPip;
+  VoidCallback get onOpenSubtitleStyle => widget.onOpenSubtitleStyle;
+  VoidCallback get onToggleMute => widget.onToggleMute;
+  VoidCallback? get onOpenTools => widget.onOpenTools;
+  VoidCallback? get onToggleLock => widget.onToggleLock;
+  VoidCallback? get onToggleLoop => widget.onToggleLoop;
+  VoidCallback? get onToggleRemainingTime => widget.onToggleRemainingTime;
+  VoidCallback? get onPrevEpisode => widget.onPrevEpisode;
+  VoidCallback? get onNextEpisode => widget.onNextEpisode;
+  VoidCallback? get onKeepAlive => widget.onKeepAlive;
+  VoidCallback? get onInteractionStart => widget.onInteractionStart;
+  VoidCallback? get onInteractionEnd => widget.onInteractionEnd;
+  bool get tvMode => widget.tvMode;
+  FocusNode? get playButtonFocusNode => widget.playButtonFocusNode;
+  FocusNode? get speedButtonFocusNode => widget.speedButtonFocusNode;
+  FocusNode? get audioButtonFocusNode => widget.audioButtonFocusNode;
+  FocusNode? get subtitleButtonFocusNode => widget.subtitleButtonFocusNode;
+  FocusNode? get fitButtonFocusNode => widget.fitButtonFocusNode;
+  FocusNode? get pipButtonFocusNode => widget.pipButtonFocusNode;
+  FocusNode? get toolsButtonFocusNode => widget.toolsButtonFocusNode;
 
   double _nextRate(double current) => nextPlaybackRate(current, faster: true);
 
@@ -1068,142 +1109,152 @@ class PlayerControlsOverlay extends StatelessWidget {
                 // Premium Top Bar
                 Align(
                   alignment: Alignment.topCenter,
-                  child: Padding(
-                    padding: const EdgeInsets.only(
-                      top: AppSpacing.sm,
-                      left: AppSpacing.md,
-                      right: AppSpacing.md,
-                    ),
-                    child: Row(
-                      children: <Widget>[
-                        _glassIconButton(
-                          icon: Icons.arrow_back,
-                          tooltip: 'Back',
-                          onPressed: onBack,
-                        ),
-                        const SizedBox(width: AppSpacing.md),
-                        Expanded(
-                          child: Column(
-                            mainAxisSize: MainAxisSize.min,
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: <Widget>[
-                              Row(
-                                children: <Widget>[
-                                  Flexible(
-                                    child: Text(
-                                      baseTitle,
-                                      style: AppTextStyles.title.copyWith(
-                                        fontSize: 16,
-                                        fontWeight: FontWeight.w700,
-                                        letterSpacing: -0.2,
-                                      ),
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                    ),
-                                  ),
-                                  if (epCode != null) ...<Widget>[
-                                    const SizedBox(width: AppSpacing.sm),
-                                    Container(
-                                      padding: const EdgeInsets.symmetric(
-                                        horizontal: 7,
-                                        vertical: 2,
-                                      ),
-                                      decoration: BoxDecoration(
-                                        color: AppColors.accent,
-                                        borderRadius: BorderRadius.circular(4),
-                                      ),
+                  child: GestureDetector(
+                    behavior: HitTestBehavior.opaque,
+                    onTap: onKeepAlive ?? () {},
+                    child: Padding(
+                      padding: const EdgeInsets.only(
+                        top: AppSpacing.sm,
+                        left: AppSpacing.md,
+                        right: AppSpacing.md,
+                      ),
+                      child: Row(
+                        children: <Widget>[
+                          _glassIconButton(
+                            icon: Icons.arrow_back,
+                            tooltip: 'Back',
+                            onPressed: onBack,
+                          ),
+                          const SizedBox(width: AppSpacing.md),
+                          Expanded(
+                            child: Column(
+                              mainAxisSize: MainAxisSize.min,
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: <Widget>[
+                                Row(
+                                  children: <Widget>[
+                                    Flexible(
                                       child: Text(
-                                        epCode,
-                                        style: AppTextStyles.meta.copyWith(
-                                          color: Colors.white,
-                                          fontSize: 11,
+                                        baseTitle,
+                                        style: AppTextStyles.title.copyWith(
+                                          fontSize: 16,
+                                          fontWeight: FontWeight.w700,
+                                          letterSpacing: -0.2,
                                         ),
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
                                       ),
                                     ),
-                                  ],
-                                  if (qualityBadge != null &&
-                                      qualityBadge.isNotEmpty) ...<Widget>[
-                                    const SizedBox(width: 6),
-                                    Container(
-                                      padding: const EdgeInsets.symmetric(
-                                        horizontal: 6,
-                                        vertical: 2,
-                                      ),
-                                      decoration: BoxDecoration(
-                                        color: Colors.white12,
-                                        borderRadius: BorderRadius.circular(4),
-                                        border: Border.all(
-                                          color: Colors.white24,
-                                          width: 0.8,
+                                    if (epCode != null) ...<Widget>[
+                                      const SizedBox(width: AppSpacing.sm),
+                                      Container(
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: 7,
+                                          vertical: 2,
                                         ),
-                                      ),
-                                      child: Text(
-                                        qualityBadge,
-                                        style: AppTextStyles.meta.copyWith(
-                                          color: AppColors.primaryText,
-                                          fontSize: 10,
-                                        ),
-                                      ),
-                                    ),
-                                  ],
-                                ],
-                              ),
-                              if (uiState.hasSleepTimer ||
-                                  uiState.hasAbLoop ||
-                                  playback.equalizerPreset !=
-                                      EqualizerPreset.flat)
-                                Padding(
-                                  padding: const EdgeInsets.only(top: 3),
-                                  child: Wrap(
-                                    spacing: AppSpacing.sm,
-                                    children: <Widget>[
-                                      if (uiState.hasSleepTimer)
-                                        Text(
-                                          uiState.sleepAtEndOfVideo
-                                              ? 'Sleep: End'
-                                              : 'Sleep: ${formatDuration(uiState.sleepTimerRemaining!)}',
-                                          style: AppTextStyles.caption.copyWith(
-                                            color: AppColors.accent,
+                                        decoration: BoxDecoration(
+                                          color: AppColors.accent,
+                                          borderRadius: BorderRadius.circular(
+                                            4,
                                           ),
                                         ),
-                                      if (uiState.hasAbLoop)
-                                        Text(
-                                          'A–B ${formatDuration(uiState.abLoopStart!)}–${formatDuration(uiState.abLoopEnd!)}',
-                                          style: AppTextStyles.caption.copyWith(
-                                            color: AppColors.accent,
+                                        child: Text(
+                                          epCode,
+                                          style: AppTextStyles.meta.copyWith(
+                                            color: Colors.white,
+                                            fontSize: 11,
                                           ),
                                         ),
-                                      if (playback.equalizerPreset !=
-                                          EqualizerPreset.flat)
-                                        Text(
-                                          'EQ · ${playback.equalizerPreset.label}',
-                                          style: AppTextStyles.caption,
-                                        ),
+                                      ),
                                     ],
-                                  ),
+                                    if (qualityBadge != null &&
+                                        qualityBadge.isNotEmpty) ...<Widget>[
+                                      const SizedBox(width: 6),
+                                      Container(
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: 6,
+                                          vertical: 2,
+                                        ),
+                                        decoration: BoxDecoration(
+                                          color: Colors.white12,
+                                          borderRadius: BorderRadius.circular(
+                                            4,
+                                          ),
+                                          border: Border.all(
+                                            color: Colors.white24,
+                                            width: 0.8,
+                                          ),
+                                        ),
+                                        child: Text(
+                                          qualityBadge,
+                                          style: AppTextStyles.meta.copyWith(
+                                            color: AppColors.primaryText,
+                                            fontSize: 10,
+                                          ),
+                                        ),
+                                      ),
+                                    ],
+                                  ],
                                 ),
-                            ],
+                                if (uiState.hasSleepTimer ||
+                                    uiState.hasAbLoop ||
+                                    playback.equalizerPreset !=
+                                        EqualizerPreset.flat)
+                                  Padding(
+                                    padding: const EdgeInsets.only(top: 3),
+                                    child: Wrap(
+                                      spacing: AppSpacing.sm,
+                                      children: <Widget>[
+                                        if (uiState.hasSleepTimer)
+                                          Text(
+                                            uiState.sleepAtEndOfVideo
+                                                ? 'Sleep: End'
+                                                : 'Sleep: ${formatDuration(uiState.sleepTimerRemaining!)}',
+                                            style: AppTextStyles.caption
+                                                .copyWith(
+                                                  color: AppColors.accent,
+                                                ),
+                                          ),
+                                        if (uiState.hasAbLoop)
+                                          Text(
+                                            'A–B ${formatDuration(uiState.abLoopStart!)}–${formatDuration(uiState.abLoopEnd!)}',
+                                            style: AppTextStyles.caption
+                                                .copyWith(
+                                                  color: AppColors.accent,
+                                                ),
+                                          ),
+                                        if (playback.equalizerPreset !=
+                                            EqualizerPreset.flat)
+                                          Text(
+                                            'EQ · ${playback.equalizerPreset.label}',
+                                            style: AppTextStyles.caption,
+                                          ),
+                                      ],
+                                    ),
+                                  ),
+                              ],
+                            ),
                           ),
-                        ),
-                        if (!tvMode && onToggleLock != null)
+                          if (!tvMode && onToggleLock != null)
+                            _glassIconButton(
+                              tooltip: 'Lock screen',
+                              onPressed: onToggleLock,
+                              icon: Icons.lock_outline,
+                            ),
+                          if (onOpenTools != null)
+                            _glassIconButton(
+                              focusNode: tvMode ? toolsButtonFocusNode : null,
+                              tooltip: 'Player tools',
+                              onPressed: onOpenTools,
+                              icon: Icons.tune,
+                            ),
                           _glassIconButton(
-                            tooltip: 'Lock screen',
-                            onPressed: onToggleLock,
-                            icon: Icons.lock_outline,
+                            tooltip: 'Stop playback',
+                            onPressed: onBack,
+                            icon: Icons.stop,
                           ),
-                        if (onOpenTools != null)
-                          _glassIconButton(
-                            focusNode: tvMode ? toolsButtonFocusNode : null,
-                            tooltip: 'Player tools',
-                            onPressed: onOpenTools,
-                            icon: Icons.tune,
-                          ),
-                        _glassIconButton(
-                          tooltip: 'Stop playback',
-                          onPressed: onBack,
-                          icon: Icons.stop,
-                        ),
-                      ],
+                        ],
+                      ),
                     ),
                   ),
                 ),
@@ -1298,10 +1349,10 @@ class PlayerControlsOverlay extends StatelessWidget {
                                   : playback.playing
                                   ? 'Pause'
                                   : 'Play',
-                              iconSize: compact ? 40 : 54,
+                              iconSize: compact ? 34 : 54,
                               constraints: BoxConstraints.tightFor(
-                                width: compact ? 64 : 80,
-                                height: compact ? 64 : 80,
+                                width: compact ? 56 : 80,
+                                height: compact ? 56 : 80,
                               ),
                               focusNode: playButtonFocusNode,
                               onPressed: onTogglePlay,
@@ -1357,7 +1408,7 @@ class PlayerControlsOverlay extends StatelessWidget {
                     ),
                   ),
 
-                // Frosted Glass Bottom Dock
+                // Frosted Glass Bottom Dock + Unclipped Seek Preview Card
                 if (ready)
                   Align(
                     alignment: Alignment.bottomCenter,
@@ -1367,381 +1418,439 @@ class PlayerControlsOverlay extends StatelessWidget {
                         right: compact ? AppSpacing.md : AppSpacing.lg,
                         bottom: compact ? 2 : AppSpacing.md,
                       ),
-                      child: ClipRRect(
-                        borderRadius: BorderRadius.circular(
-                          compact ? AppSpacing.radiusMd : AppSpacing.radiusXl,
-                        ),
-                        child: BackdropFilter(
-                          filter: ImageFilter.blur(sigmaX: 12, sigmaY: 12),
-                          child: Container(
-                            padding: EdgeInsets.symmetric(
-                              horizontal: AppSpacing.md,
-                              vertical: compact ? 4 : AppSpacing.sm,
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: <Widget>[
+                          if (_scrubFraction != null &&
+                              playback.duration > Duration.zero)
+                            _SeekPreviewCard(
+                              fraction: _scrubFraction!,
+                              position: playback.position,
+                              duration: playback.duration,
                             ),
-                            decoration: BoxDecoration(
-                              color: const Color(0x9E101014),
+                          GestureDetector(
+                            behavior: HitTestBehavior.opaque,
+                            onTap: onKeepAlive ?? () {},
+                            child: ClipRRect(
                               borderRadius: BorderRadius.circular(
                                 compact
                                     ? AppSpacing.radiusMd
                                     : AppSpacing.radiusXl,
                               ),
-                              border: Border.all(
-                                color: Colors.white.withValues(alpha: 0.12),
-                                width: 1,
-                              ),
-                            ),
-                            child: Column(
-                              mainAxisSize: MainAxisSize.min,
-                              children: <Widget>[
-                                _SeekBar(
-                                  key: const ValueKey<String>('seek-bar'),
-                                  position: playback.position,
-                                  duration: playback.duration,
-                                  buffered: playback.buffered,
-                                  abStart: uiState.abLoopStart,
-                                  abEnd: uiState.abLoopEnd,
-                                  bookmarks: uiState.bookmarks,
-                                  onSeek: onSeekTo,
-                                  enabled: ready,
-                                  onInteractionStart: onInteractionStart,
-                                  onInteractionEnd: onInteractionEnd,
+                              child: BackdropFilter(
+                                filter: ImageFilter.blur(
+                                  sigmaX: 12,
+                                  sigmaY: 12,
                                 ),
-                                Row(
-                                  children: <Widget>[
-                                    Text(
-                                      formatDuration(playback.position),
-                                      style: AppTextStyles.caption.copyWith(
-                                        color: AppColors.primaryText,
-                                        fontFeatures: const <FontFeature>[
-                                          FontFeature.tabularFigures(),
+                                child: Container(
+                                  padding: EdgeInsets.symmetric(
+                                    horizontal: AppSpacing.md,
+                                    vertical: compact ? 4 : AppSpacing.sm,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: const Color(0x9E101014),
+                                    borderRadius: BorderRadius.circular(
+                                      compact
+                                          ? AppSpacing.radiusMd
+                                          : AppSpacing.radiusXl,
+                                    ),
+                                    border: Border.all(
+                                      color: Colors.white.withValues(
+                                        alpha: 0.12,
+                                      ),
+                                      width: 1,
+                                    ),
+                                  ),
+                                  child: Column(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: <Widget>[
+                                      _SeekBar(
+                                        key: const ValueKey<String>('seek-bar'),
+                                        position: playback.position,
+                                        duration: playback.duration,
+                                        buffered: playback.buffered,
+                                        abStart: uiState.abLoopStart,
+                                        abEnd: uiState.abLoopEnd,
+                                        bookmarks: uiState.bookmarks,
+                                        onSeek: onSeekTo,
+                                        enabled: ready,
+                                        onScrubFraction: (double? v) =>
+                                            setState(() => _scrubFraction = v),
+                                        onInteractionStart: onInteractionStart,
+                                        onInteractionEnd: onInteractionEnd,
+                                      ),
+                                      Row(
+                                        children: <Widget>[
+                                          Text(
+                                            formatDuration(playback.position),
+                                            style: AppTextStyles.caption.copyWith(
+                                              color: AppColors.primaryText,
+                                              fontFeatures: const <FontFeature>[
+                                                FontFeature.tabularFigures(),
+                                              ],
+                                            ),
+                                          ),
+                                          const Text(
+                                            ' / ',
+                                            style: AppTextStyles.caption,
+                                          ),
+                                          GestureDetector(
+                                            onTap: onToggleRemainingTime,
+                                            child: Text(
+                                              rightTimeLabel,
+                                              style: AppTextStyles.caption.copyWith(
+                                                fontFeatures: const <FontFeature>[
+                                                  FontFeature.tabularFigures(),
+                                                ],
+                                              ),
+                                            ),
+                                          ),
+                                          const Spacer(),
+                                          if (playback.buffering)
+                                            const ShimmerBufferingStrip(
+                                              width: 84,
+                                            ),
                                         ],
                                       ),
-                                    ),
-                                    const Text(
-                                      ' / ',
-                                      style: AppTextStyles.caption,
-                                    ),
-                                    GestureDetector(
-                                      onTap: onToggleRemainingTime,
-                                      child: Text(
-                                        rightTimeLabel,
-                                        style: AppTextStyles.caption.copyWith(
-                                          fontFeatures: const <FontFeature>[
-                                            FontFeature.tabularFigures(),
+                                      SizedBox(
+                                        height: compact ? 4 : AppSpacing.sm,
+                                      ),
+                                      SizedBox(
+                                        width: double.infinity,
+                                        child: Wrap(
+                                          spacing: 6,
+                                          runSpacing: 6,
+                                          alignment: WrapAlignment.start,
+                                          children: <Widget>[
+                                            if (tvMode)
+                                              _menuButton(
+                                                icon: Icons.speed,
+                                                label: '${playback.rate}x',
+                                                onPressed: () => onSetRate(
+                                                  _nextRate(playback.rate),
+                                                ),
+                                                focusNode: speedButtonFocusNode,
+                                              ),
+                                            if (!tvMode)
+                                              PopupMenuButton<double>(
+                                                color: AppColors.surface,
+                                                tooltip: 'Playback speed',
+                                                enabled: ready,
+                                                initialValue: playback.rate,
+                                                onOpened: onInteractionStart,
+                                                onCanceled: onInteractionEnd,
+                                                onSelected: (double value) {
+                                                  onSetRate(value);
+                                                  onInteractionEnd?.call();
+                                                },
+                                                child: _menuButton(
+                                                  icon: Icons.speed,
+                                                  label: '${playback.rate}x',
+                                                  onPressed: null,
+                                                ),
+                                                itemBuilder: (BuildContext context) {
+                                                  return kPlaybackRates
+                                                      .map(
+                                                        (
+                                                          double rate,
+                                                        ) => PopupMenuItem<double>(
+                                                          value: rate,
+                                                          child: Row(
+                                                            children: <Widget>[
+                                                              if (rate ==
+                                                                  playback.rate)
+                                                                const Icon(
+                                                                  Icons.check,
+                                                                  size: 16,
+                                                                  color: AppColors
+                                                                      .accent,
+                                                                )
+                                                              else
+                                                                const SizedBox(
+                                                                  width: 16,
+                                                                ),
+                                                              const SizedBox(
+                                                                width:
+                                                                    AppSpacing
+                                                                        .sm,
+                                                              ),
+                                                              Text(
+                                                                '${rate}x',
+                                                                style:
+                                                                    AppTextStyles
+                                                                        .body,
+                                                              ),
+                                                            ],
+                                                          ),
+                                                        ),
+                                                      )
+                                                      .toList();
+                                                },
+                                              ),
+                                            if (tvMode)
+                                              _menuButton(
+                                                icon: Icons.audiotrack,
+                                                label: _audioLabel(playback),
+                                                onPressed:
+                                                    playback.audioTracks.isEmpty
+                                                    ? null
+                                                    : () => onSetAudioTrack(
+                                                        _nextAudioId(playback),
+                                                      ),
+                                                focusNode: audioButtonFocusNode,
+                                              ),
+                                            if (!tvMode)
+                                              PopupMenuButton<String>(
+                                                color: AppColors.surface,
+                                                tooltip: 'Audio track',
+                                                enabled: ready && hasAudio,
+                                                onOpened: onInteractionStart,
+                                                onCanceled: onInteractionEnd,
+                                                onSelected: (String value) {
+                                                  onSetAudioTrack(value);
+                                                  onInteractionEnd?.call();
+                                                },
+                                                child: _menuButton(
+                                                  icon: Icons.audiotrack,
+                                                  label: 'Audio',
+                                                  onPressed: null,
+                                                ),
+                                                itemBuilder: (BuildContext context) {
+                                                  return <
+                                                    PopupMenuEntry<String>
+                                                  >[
+                                                    PopupMenuItem<String>(
+                                                      value: 'auto',
+                                                      child: Row(
+                                                        children: <Widget>[
+                                                          if (playback.selectedAudioId ==
+                                                                  'auto' ||
+                                                              playback.selectedAudioId ==
+                                                                  null)
+                                                            const Icon(
+                                                              Icons.check,
+                                                              size: 16,
+                                                              color: AppColors
+                                                                  .accent,
+                                                            )
+                                                          else
+                                                            const SizedBox(
+                                                              width: 16,
+                                                            ),
+                                                          const SizedBox(
+                                                            width:
+                                                                AppSpacing.sm,
+                                                          ),
+                                                          const Text(
+                                                            'Auto',
+                                                            style: AppTextStyles
+                                                                .body,
+                                                          ),
+                                                        ],
+                                                      ),
+                                                    ),
+                                                    ...playback.audioTracks.map(
+                                                      (
+                                                        TrackInfo track,
+                                                      ) => PopupMenuItem<String>(
+                                                        value: track.id,
+                                                        child: Row(
+                                                          children: <Widget>[
+                                                            if (playback
+                                                                    .selectedAudioId ==
+                                                                track.id)
+                                                              const Icon(
+                                                                Icons.check,
+                                                                size: 16,
+                                                                color: AppColors
+                                                                    .accent,
+                                                              )
+                                                            else
+                                                              const SizedBox(
+                                                                width: 16,
+                                                              ),
+                                                            const SizedBox(
+                                                              width:
+                                                                  AppSpacing.sm,
+                                                            ),
+                                                            Expanded(
+                                                              child: Text(
+                                                                track.label,
+                                                                style:
+                                                                    AppTextStyles
+                                                                        .body,
+                                                                maxLines: 1,
+                                                                overflow:
+                                                                    TextOverflow
+                                                                        .ellipsis,
+                                                              ),
+                                                            ),
+                                                          ],
+                                                        ),
+                                                      ),
+                                                    ),
+                                                  ];
+                                                },
+                                              ),
+                                            if (tvMode)
+                                              _menuButton(
+                                                icon: Icons.subtitles,
+                                                label: _subtitleLabel(playback),
+                                                onPressed:
+                                                    playback
+                                                        .subtitleTracks
+                                                        .isEmpty
+                                                    ? null
+                                                    : () => onSetSubtitleTrack(
+                                                        _nextSubtitleId(
+                                                          playback,
+                                                        ),
+                                                      ),
+                                                focusNode:
+                                                    subtitleButtonFocusNode,
+                                              ),
+                                            if (!tvMode)
+                                              PopupMenuButton<String>(
+                                                color: AppColors.surface,
+                                                tooltip: 'Subtitles',
+                                                enabled: ready && hasSubtitles,
+                                                onOpened: onInteractionStart,
+                                                onCanceled: onInteractionEnd,
+                                                onSelected: (String value) {
+                                                  onSetSubtitleTrack(value);
+                                                  onInteractionEnd?.call();
+                                                },
+                                                child: _menuButton(
+                                                  icon: Icons.subtitles,
+                                                  label: 'Subtitles',
+                                                  onPressed: null,
+                                                ),
+                                                itemBuilder: (BuildContext context) {
+                                                  return <
+                                                    PopupMenuEntry<String>
+                                                  >[
+                                                    PopupMenuItem<String>(
+                                                      value: 'off',
+                                                      child: Row(
+                                                        children: <Widget>[
+                                                          if (playback.selectedSubtitleId ==
+                                                                  'no' ||
+                                                              playback.selectedSubtitleId ==
+                                                                  null)
+                                                            const Icon(
+                                                              Icons.check,
+                                                              size: 16,
+                                                              color: AppColors
+                                                                  .accent,
+                                                            )
+                                                          else
+                                                            const SizedBox(
+                                                              width: 16,
+                                                            ),
+                                                          const SizedBox(
+                                                            width:
+                                                                AppSpacing.sm,
+                                                          ),
+                                                          const Text(
+                                                            'Off',
+                                                            style: AppTextStyles
+                                                                .body,
+                                                          ),
+                                                        ],
+                                                      ),
+                                                    ),
+                                                    ...playback.subtitleTracks.map(
+                                                      (
+                                                        TrackInfo track,
+                                                      ) => PopupMenuItem<String>(
+                                                        value: track.id,
+                                                        child: Row(
+                                                          children: <Widget>[
+                                                            if (playback
+                                                                    .selectedSubtitleId ==
+                                                                track.id)
+                                                              const Icon(
+                                                                Icons.check,
+                                                                size: 16,
+                                                                color: AppColors
+                                                                    .accent,
+                                                              )
+                                                            else
+                                                              const SizedBox(
+                                                                width: 16,
+                                                              ),
+                                                            const SizedBox(
+                                                              width:
+                                                                  AppSpacing.sm,
+                                                            ),
+                                                            Expanded(
+                                                              child: Text(
+                                                                track.label,
+                                                                style:
+                                                                    AppTextStyles
+                                                                        .body,
+                                                                maxLines: 1,
+                                                                overflow:
+                                                                    TextOverflow
+                                                                        .ellipsis,
+                                                              ),
+                                                            ),
+                                                          ],
+                                                        ),
+                                                      ),
+                                                    ),
+                                                  ];
+                                                },
+                                              ),
+                                            if (!tvMode)
+                                              _menuButton(
+                                                icon: Icons.text_fields,
+                                                label: 'Style',
+                                                onPressed: onOpenSubtitleStyle,
+                                              ),
+                                            _menuButton(
+                                              icon: Icons.aspect_ratio,
+                                              label: playback.fit.label,
+                                              onPressed: onSetFit,
+                                              focusNode: fitButtonFocusNode,
+                                            ),
+                                            if (onToggleLoop != null)
+                                              _menuButton(
+                                                icon: playback.loopOne
+                                                    ? Icons.repeat_one
+                                                    : Icons.repeat,
+                                                label: 'Loop',
+                                                active: playback.loopOne,
+                                                onPressed: onToggleLoop,
+                                              ),
+                                            if (!tvMode)
+                                              _menuButton(
+                                                icon: playback.volume <= 0
+                                                    ? Icons.volume_off
+                                                    : Icons.volume_up,
+                                                label:
+                                                    '${(playback.volume * 100).round()}%',
+                                                active: playback.volume > 1.02,
+                                                onPressed: onToggleMute,
+                                              ),
+                                            if (uiState.pipAvailable)
+                                              _menuButton(
+                                                icon: Icons
+                                                    .picture_in_picture_alt,
+                                                label: 'PiP',
+                                                onPressed: onEnterPip,
+                                                focusNode: pipButtonFocusNode,
+                                              ),
                                           ],
                                         ),
                                       ),
-                                    ),
-                                    const Spacer(),
-                                    if (playback.buffering)
-                                      const ShimmerBufferingStrip(width: 84),
-                                  ],
-                                ),
-                                SizedBox(height: compact ? 4 : AppSpacing.sm),
-                                SizedBox(
-                                  width: double.infinity,
-                                  child: Wrap(
-                                    spacing: 6,
-                                    runSpacing: 6,
-                                    alignment: WrapAlignment.start,
-                                    children: <Widget>[
-                                      if (tvMode)
-                                        _menuButton(
-                                          icon: Icons.speed,
-                                          label: '${playback.rate}x',
-                                          onPressed: () => onSetRate(
-                                            _nextRate(playback.rate),
-                                          ),
-                                          focusNode: speedButtonFocusNode,
-                                        ),
-                                      if (!tvMode)
-                                        PopupMenuButton<double>(
-                                          color: AppColors.surface,
-                                          tooltip: 'Playback speed',
-                                          enabled: ready,
-                                          initialValue: playback.rate,
-                                          onOpened: onInteractionStart,
-                                          onCanceled: onInteractionEnd,
-                                          onSelected: (double value) {
-                                            onSetRate(value);
-                                            onInteractionEnd?.call();
-                                          },
-                                          child: _menuButton(
-                                            icon: Icons.speed,
-                                            label: '${playback.rate}x',
-                                            onPressed: null,
-                                          ),
-                                          itemBuilder: (BuildContext context) {
-                                            return kPlaybackRates
-                                                .map(
-                                                  (
-                                                    double rate,
-                                                  ) => PopupMenuItem<double>(
-                                                    value: rate,
-                                                    child: Row(
-                                                      children: <Widget>[
-                                                        if (rate ==
-                                                            playback.rate)
-                                                          const Icon(
-                                                            Icons.check,
-                                                            size: 16,
-                                                            color: AppColors
-                                                                .accent,
-                                                          )
-                                                        else
-                                                          const SizedBox(
-                                                            width: 16,
-                                                          ),
-                                                        const SizedBox(
-                                                          width: AppSpacing.sm,
-                                                        ),
-                                                        Text(
-                                                          '${rate}x',
-                                                          style: AppTextStyles
-                                                              .body,
-                                                        ),
-                                                      ],
-                                                    ),
-                                                  ),
-                                                )
-                                                .toList();
-                                          },
-                                        ),
-                                      if (tvMode)
-                                        _menuButton(
-                                          icon: Icons.audiotrack,
-                                          label: _audioLabel(playback),
-                                          onPressed:
-                                              playback.audioTracks.isEmpty
-                                              ? null
-                                              : () => onSetAudioTrack(
-                                                  _nextAudioId(playback),
-                                                ),
-                                          focusNode: audioButtonFocusNode,
-                                        ),
-                                      if (!tvMode)
-                                        PopupMenuButton<String>(
-                                          color: AppColors.surface,
-                                          tooltip: 'Audio track',
-                                          enabled: ready && hasAudio,
-                                          onOpened: onInteractionStart,
-                                          onCanceled: onInteractionEnd,
-                                          onSelected: (String value) {
-                                            onSetAudioTrack(value);
-                                            onInteractionEnd?.call();
-                                          },
-                                          child: _menuButton(
-                                            icon: Icons.audiotrack,
-                                            label: 'Audio',
-                                            onPressed: null,
-                                          ),
-                                          itemBuilder: (BuildContext context) {
-                                            return <PopupMenuEntry<String>>[
-                                              PopupMenuItem<String>(
-                                                value: 'auto',
-                                                child: Row(
-                                                  children: <Widget>[
-                                                    if (playback.selectedAudioId ==
-                                                            'auto' ||
-                                                        playback.selectedAudioId ==
-                                                            null)
-                                                      const Icon(
-                                                        Icons.check,
-                                                        size: 16,
-                                                        color: AppColors.accent,
-                                                      )
-                                                    else
-                                                      const SizedBox(width: 16),
-                                                    const SizedBox(
-                                                      width: AppSpacing.sm,
-                                                    ),
-                                                    const Text(
-                                                      'Auto',
-                                                      style: AppTextStyles.body,
-                                                    ),
-                                                  ],
-                                                ),
-                                              ),
-                                              ...playback.audioTracks.map(
-                                                (
-                                                  TrackInfo track,
-                                                ) => PopupMenuItem<String>(
-                                                  value: track.id,
-                                                  child: Row(
-                                                    children: <Widget>[
-                                                      if (playback
-                                                              .selectedAudioId ==
-                                                          track.id)
-                                                        const Icon(
-                                                          Icons.check,
-                                                          size: 16,
-                                                          color:
-                                                              AppColors.accent,
-                                                        )
-                                                      else
-                                                        const SizedBox(
-                                                          width: 16,
-                                                        ),
-                                                      const SizedBox(
-                                                        width: AppSpacing.sm,
-                                                      ),
-                                                      Expanded(
-                                                        child: Text(
-                                                          track.label,
-                                                          style: AppTextStyles
-                                                              .body,
-                                                          maxLines: 1,
-                                                          overflow: TextOverflow
-                                                              .ellipsis,
-                                                        ),
-                                                      ),
-                                                    ],
-                                                  ),
-                                                ),
-                                              ),
-                                            ];
-                                          },
-                                        ),
-                                      if (tvMode)
-                                        _menuButton(
-                                          icon: Icons.subtitles,
-                                          label: _subtitleLabel(playback),
-                                          onPressed:
-                                              playback.subtitleTracks.isEmpty
-                                              ? null
-                                              : () => onSetSubtitleTrack(
-                                                  _nextSubtitleId(playback),
-                                                ),
-                                          focusNode: subtitleButtonFocusNode,
-                                        ),
-                                      if (!tvMode)
-                                        PopupMenuButton<String>(
-                                          color: AppColors.surface,
-                                          tooltip: 'Subtitles',
-                                          enabled: ready && hasSubtitles,
-                                          onOpened: onInteractionStart,
-                                          onCanceled: onInteractionEnd,
-                                          onSelected: (String value) {
-                                            onSetSubtitleTrack(value);
-                                            onInteractionEnd?.call();
-                                          },
-                                          child: _menuButton(
-                                            icon: Icons.subtitles,
-                                            label: 'Subtitles',
-                                            onPressed: null,
-                                          ),
-                                          itemBuilder: (BuildContext context) {
-                                            return <PopupMenuEntry<String>>[
-                                              PopupMenuItem<String>(
-                                                value: 'off',
-                                                child: Row(
-                                                  children: <Widget>[
-                                                    if (playback.selectedSubtitleId ==
-                                                            'no' ||
-                                                        playback.selectedSubtitleId ==
-                                                            null)
-                                                      const Icon(
-                                                        Icons.check,
-                                                        size: 16,
-                                                        color: AppColors.accent,
-                                                      )
-                                                    else
-                                                      const SizedBox(width: 16),
-                                                    const SizedBox(
-                                                      width: AppSpacing.sm,
-                                                    ),
-                                                    const Text(
-                                                      'Off',
-                                                      style: AppTextStyles.body,
-                                                    ),
-                                                  ],
-                                                ),
-                                              ),
-                                              ...playback.subtitleTracks.map(
-                                                (
-                                                  TrackInfo track,
-                                                ) => PopupMenuItem<String>(
-                                                  value: track.id,
-                                                  child: Row(
-                                                    children: <Widget>[
-                                                      if (playback
-                                                              .selectedSubtitleId ==
-                                                          track.id)
-                                                        const Icon(
-                                                          Icons.check,
-                                                          size: 16,
-                                                          color:
-                                                              AppColors.accent,
-                                                        )
-                                                      else
-                                                        const SizedBox(
-                                                          width: 16,
-                                                        ),
-                                                      const SizedBox(
-                                                        width: AppSpacing.sm,
-                                                      ),
-                                                      Expanded(
-                                                        child: Text(
-                                                          track.label,
-                                                          style: AppTextStyles
-                                                              .body,
-                                                          maxLines: 1,
-                                                          overflow: TextOverflow
-                                                              .ellipsis,
-                                                        ),
-                                                      ),
-                                                    ],
-                                                  ),
-                                                ),
-                                              ),
-                                            ];
-                                          },
-                                        ),
-                                      if (!tvMode)
-                                        _menuButton(
-                                          icon: Icons.text_fields,
-                                          label: 'Style',
-                                          onPressed: onOpenSubtitleStyle,
-                                        ),
-                                      _menuButton(
-                                        icon: Icons.aspect_ratio,
-                                        label: playback.fit.label,
-                                        onPressed: onSetFit,
-                                        focusNode: fitButtonFocusNode,
-                                      ),
-                                      if (onToggleLoop != null)
-                                        _menuButton(
-                                          icon: playback.loopOne
-                                              ? Icons.repeat_one
-                                              : Icons.repeat,
-                                          label: 'Loop',
-                                          active: playback.loopOne,
-                                          onPressed: onToggleLoop,
-                                        ),
-                                      if (!tvMode)
-                                        _menuButton(
-                                          icon: playback.volume <= 0
-                                              ? Icons.volume_off
-                                              : Icons.volume_up,
-                                          label:
-                                              '${(playback.volume * 100).round()}%',
-                                          active: playback.volume > 1.0,
-                                          onPressed: onToggleMute,
-                                        ),
-                                      if (uiState.pipAvailable)
-                                        _menuButton(
-                                          icon: Icons.picture_in_picture_alt,
-                                          label: 'PiP',
-                                          onPressed: onEnterPip,
-                                          focusNode: pipButtonFocusNode,
-                                        ),
                                     ],
                                   ),
                                 ),
-                              ],
+                              ),
                             ),
                           ),
-                        ),
+                        ],
                       ),
                     ),
                   ),
@@ -1750,6 +1859,138 @@ class PlayerControlsOverlay extends StatelessWidget {
           ),
         );
       },
+    );
+  }
+}
+
+class _SeekPreviewCard extends StatelessWidget {
+  const _SeekPreviewCard({
+    required this.fraction,
+    required this.position,
+    required this.duration,
+  });
+
+  final double fraction;
+  final Duration position;
+  final Duration duration;
+
+  @override
+  Widget build(BuildContext context) {
+    final Duration target = Duration(
+      milliseconds: (fraction * duration.inMilliseconds).round(),
+    );
+    final Duration delta = target - position;
+    final int deltaSecs = delta.inSeconds;
+    final String sign = deltaSecs >= 0 ? '+' : '-';
+    final String deltaLabel =
+        '$sign${formatDuration(Duration(seconds: deltaSecs.abs()))}';
+    const double cardWidth = 152;
+
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: LayoutBuilder(
+        builder: (BuildContext context, BoxConstraints box) {
+          final double maxLeft = (box.maxWidth - cardWidth).clamp(
+            0.0,
+            double.infinity,
+          );
+          final double thumbX = fraction * box.maxWidth;
+          final double left = (thumbX - cardWidth / 2).clamp(0.0, maxLeft);
+          return SizedBox(
+            width: box.maxWidth,
+            height: 66,
+            child: Stack(
+              children: <Widget>[
+                Positioned(
+                  left: left,
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(AppSpacing.radiusMd),
+                    child: BackdropFilter(
+                      filter: ImageFilter.blur(sigmaX: 12, sigmaY: 12),
+                      child: Container(
+                        width: cardWidth,
+                        height: 64,
+                        decoration: BoxDecoration(
+                          gradient: const LinearGradient(
+                            begin: Alignment.topLeft,
+                            end: Alignment.bottomRight,
+                            colors: <Color>[
+                              Color(0xEE1F1F26),
+                              Color(0xEE101014),
+                            ],
+                          ),
+                          borderRadius: BorderRadius.circular(
+                            AppSpacing.radiusMd,
+                          ),
+                          border: Border.all(
+                            color: Colors.white.withValues(alpha: 0.24),
+                          ),
+                          boxShadow: const <BoxShadow>[
+                            BoxShadow(
+                              color: Color(0x88000000),
+                              blurRadius: 16,
+                              offset: Offset(0, 4),
+                            ),
+                          ],
+                        ),
+                        child: Column(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: <Widget>[
+                            Expanded(
+                              child: Padding(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: AppSpacing.md,
+                                  vertical: 6,
+                                ),
+                                child: Column(
+                                  mainAxisAlignment: MainAxisAlignment.center,
+                                  children: <Widget>[
+                                    Text(
+                                      formatDuration(target),
+                                      style: AppTextStyles.title.copyWith(
+                                        fontSize: 16,
+                                        fontWeight: FontWeight.w800,
+                                        fontFeatures: const <FontFeature>[
+                                          FontFeature.tabularFigures(),
+                                        ],
+                                      ),
+                                    ),
+                                    const SizedBox(height: 2),
+                                    Text(
+                                      deltaLabel,
+                                      style: AppTextStyles.caption.copyWith(
+                                        color: deltaSecs >= 0
+                                            ? const Color(0xFF90EE90)
+                                            : const Color(0xFFFFB74D),
+                                        fontWeight: FontWeight.w600,
+                                        fontFeatures: const <FontFeature>[
+                                          FontFeature.tabularFigures(),
+                                        ],
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ),
+                            LinearProgressIndicator(
+                              value: fraction.clamp(0.0, 1.0),
+                              minHeight: 3,
+                              backgroundColor: Colors.white12,
+                              valueColor: const AlwaysStoppedAnimation<Color>(
+                                AppColors.accent,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          );
+        },
+      ),
     );
   }
 }
@@ -1764,6 +2005,7 @@ class _SeekBar extends StatefulWidget {
     this.abEnd,
     this.bookmarks = const <Duration>[],
     this.enabled = true,
+    this.onScrubFraction,
     this.onInteractionStart,
     this.onInteractionEnd,
     super.key,
@@ -1777,6 +2019,7 @@ class _SeekBar extends StatefulWidget {
   final List<Duration> bookmarks;
   final void Function(Duration position) onSeek;
   final bool enabled;
+  final void Function(double? fraction)? onScrubFraction;
   final VoidCallback? onInteractionStart;
   final VoidCallback? onInteractionEnd;
 
@@ -1802,7 +2045,6 @@ class _SeekBarState extends State<_SeekBar> {
       height: 40,
       child: Stack(
         alignment: Alignment.center,
-        clipBehavior: Clip.none,
         children: <Widget>[
           if (duration > 0 &&
               (widget.bookmarks.isNotEmpty || widget.abStart != null))
@@ -1866,40 +2108,29 @@ class _SeekBarState extends State<_SeekBar> {
               semanticFormatterCallback: (double value) => formatDuration(
                 Duration(milliseconds: (value * duration).round()),
               ),
-              onChangeStart: (_) => widget.onInteractionStart?.call(),
+              onChangeStart: (double value) {
+                widget.onInteractionStart?.call();
+                if (widget.enabled && duration > 0) {
+                  setState(() => _preview = value);
+                  widget.onScrubFraction?.call(value);
+                }
+              },
               onChanged: widget.enabled && duration > 0
-                  ? (double value) => setState(() => _preview = value)
+                  ? (double value) {
+                      setState(() => _preview = value);
+                      widget.onScrubFraction?.call(value);
+                    }
                   : null,
               onChangeEnd: (double value) {
                 widget.onSeek(
                   Duration(milliseconds: (value * duration).round()),
                 );
                 setState(() => _preview = null);
+                widget.onScrubFraction?.call(null);
                 widget.onInteractionEnd?.call();
               },
             ),
           ),
-          if (previewVal != null && duration > 0)
-            Positioned(
-              top: -22,
-              child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                decoration: BoxDecoration(
-                  color: const Color(0xDD141414),
-                  borderRadius: BorderRadius.circular(4),
-                  border: Border.all(color: Colors.white24),
-                ),
-                child: Text(
-                  formatDuration(
-                    Duration(milliseconds: (previewVal * duration).round()),
-                  ),
-                  style: AppTextStyles.caption.copyWith(
-                    color: AppColors.primaryText,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-              ),
-            ),
         ],
       ),
     );

@@ -349,5 +349,54 @@ void main() {
         expect(tester.takeException(), isNull);
       },
     );
+
+    testWidgets(
+      'scrubbing shows live seek preview card above dock and tapping dock calls onKeepAlive',
+      (WidgetTester tester) async {
+        bool keptAlive = false;
+        await tester.pumpWidget(
+          MaterialApp(
+            home: Scaffold(
+              body: PlayerControlsOverlay(
+                uiState: _uiState(),
+                onBack: () {},
+                onTogglePlay: () {},
+                onSeekBy: (_) {},
+                onSeekTo: (_) {},
+                onSetRate: (_) {},
+                onSetAudioTrack: (_) {},
+                onSetSubtitleTrack: (_) {},
+                onSetFit: () {},
+                onEnterPip: () {},
+                onToggleMute: () {},
+                onOpenSubtitleStyle: () {},
+                onKeepAlive: () => keptAlive = true,
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        final Rect bar = tester.getRect(
+          find.byKey(const ValueKey<String>('seek-bar')),
+        );
+        final TestGesture drag = await tester.startGesture(
+          Offset(bar.left + bar.width * 0.2, bar.center.dy),
+        );
+        await drag.moveTo(Offset(bar.left + bar.width * 0.7, bar.center.dy));
+        await tester.pump();
+        expect(find.textContaining('+'), findsOneWidget);
+        expect(
+          tester.getBottomLeft(find.textContaining('+')).dy,
+          lessThan(bar.top),
+        );
+        await drag.up();
+        await tester.pump();
+        expect(find.textContaining('+'), findsNothing);
+
+        await tester.tapAt(Offset(bar.center.dx, bar.bottom + 8));
+        expect(keptAlive, isTrue);
+      },
+    );
   });
 }
