@@ -351,9 +351,10 @@ void main() {
     );
 
     testWidgets(
-      'scrubbing shows live seek preview card above dock and tapping dock calls onKeepAlive',
+      'scrubbing shows live seek preview card with thumbnail above dock and tapping dock calls onKeepAlive',
       (WidgetTester tester) async {
         bool keptAlive = false;
+        Duration? scrubbedTarget;
         await tester.pumpWidget(
           MaterialApp(
             home: Scaffold(
@@ -371,6 +372,7 @@ void main() {
                 onToggleMute: () {},
                 onOpenSubtitleStyle: () {},
                 onKeepAlive: () => keptAlive = true,
+                onScrubPreview: (Duration target) => scrubbedTarget = target,
               ),
             ),
           ),
@@ -385,6 +387,8 @@ void main() {
         );
         await drag.moveTo(Offset(bar.left + bar.width * 0.7, bar.center.dy));
         await tester.pump();
+        expect(find.byIcon(Icons.movie_filter_outlined), findsOneWidget);
+        expect(scrubbedTarget, isNotNull);
         expect(find.textContaining('+'), findsOneWidget);
         expect(
           tester.getBottomLeft(find.textContaining('+')).dy,
@@ -396,6 +400,83 @@ void main() {
 
         await tester.tapAt(Offset(bar.center.dx, bar.bottom + 8));
         expect(keptAlive, isTrue);
+      },
+    );
+
+    testWidgets('hides center play and 10s seek buttons while buffering', (
+      WidgetTester tester,
+    ) async {
+      final PlayerUiState bufferingState = _uiState().copyWith(
+        playback: _uiState().playback.copyWith(buffering: true),
+      );
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: PlayerControlsOverlay(
+              uiState: bufferingState,
+              onBack: () {},
+              onTogglePlay: () {},
+              onSeekBy: (_) {},
+              onSeekTo: (_) {},
+              onSetRate: (_) {},
+              onSetAudioTrack: (_) {},
+              onSetSubtitleTrack: (_) {},
+              onSetFit: () {},
+              onEnterPip: () {},
+              onToggleMute: () {},
+              onOpenSubtitleStyle: () {},
+              onPrevEpisode: () {},
+              onNextEpisode: () {},
+            ),
+          ),
+        ),
+      );
+      await tester.pump(const Duration(milliseconds: 200));
+
+      expect(find.byIcon(Icons.pause), findsNothing);
+      expect(find.byIcon(Icons.play_arrow), findsNothing);
+      expect(find.byIcon(Icons.replay_10), findsNothing);
+      expect(find.byIcon(Icons.forward_10), findsNothing);
+      expect(find.byIcon(Icons.skip_previous), findsNothing);
+      expect(find.byIcon(Icons.skip_next), findsNothing);
+    });
+
+    testWidgets(
+      'hides center play and 10s seek buttons while buffering',
+      (WidgetTester tester) async {
+        final PlayerUiState bufferingState = _uiState().copyWith(
+          playback: _uiState().playback.copyWith(buffering: true),
+        );
+        await tester.pumpWidget(
+          MaterialApp(
+            home: Scaffold(
+              body: PlayerControlsOverlay(
+                uiState: bufferingState,
+                onBack: () {},
+                onTogglePlay: () {},
+                onSeekBy: (_) {},
+                onSeekTo: (_) {},
+                onSetRate: (_) {},
+                onSetAudioTrack: (_) {},
+                onSetSubtitleTrack: (_) {},
+                onSetFit: () {},
+                onEnterPip: () {},
+                onToggleMute: () {},
+                onOpenSubtitleStyle: () {},
+                onPrevEpisode: () {},
+                onNextEpisode: () {},
+              ),
+            ),
+          ),
+        );
+        await tester.pump(const Duration(milliseconds: 200));
+
+        expect(find.byIcon(Icons.pause), findsNothing);
+        expect(find.byIcon(Icons.play_arrow), findsNothing);
+        expect(find.byIcon(Icons.replay_10), findsNothing);
+        expect(find.byIcon(Icons.forward_10), findsNothing);
+        expect(find.byIcon(Icons.skip_previous), findsNothing);
+        expect(find.byIcon(Icons.skip_next), findsNothing);
       },
     );
   });

@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:ui';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
@@ -15,6 +16,7 @@ import '../../../../core/utils/duration_format.dart';
 import '../../../../core/widgets/shimmer_loading.dart';
 import '../../../library/domain/entities/media_file.dart';
 import '../../../library/domain/entities/media_title.dart';
+import '../../data/services/scrub_thumbnail_controller.dart';
 import '../../domain/entities/playback_state.dart';
 import '../../domain/entities/track_info.dart';
 import '../../domain/utils/playback_rates.dart';
@@ -85,6 +87,7 @@ class _PlayerPageState extends ConsumerState<PlayerPage> {
 
   late final PlayerNotifier _notifier;
   late final AppLifecycleListener _lifecycleListener;
+  final ScrubThumbnailController _scrubThumbs = ScrubThumbnailController();
 
   @override
   void initState() {
@@ -106,6 +109,7 @@ class _PlayerPageState extends ConsumerState<PlayerPage> {
     _hudTimer?.cancel();
     _unlockTimer?.cancel();
     _lifecycleListener.dispose();
+    unawaited(_scrubThumbs.dispose());
     unawaited(_notifier.close());
     _rootFocusNode.dispose();
     _desktopFocusNode.dispose();
@@ -243,6 +247,7 @@ class _PlayerPageState extends ConsumerState<PlayerPage> {
   }
 
   Future<void> _switchEpisode(MediaFile episodeFile) async {
+    unawaited(_scrubThumbs.reset());
     await _notifier.open(episodeFile, widget.title);
   }
 
@@ -599,12 +604,13 @@ class _PlayerPageState extends ConsumerState<PlayerPage> {
                         ),
                       ),
                     if (uiState.status == PlayerStatus.ready &&
-                        playback.buffering &&
-                        playback.playing)
+                        playback.buffering)
                       const Center(
-                        child: VlcHudPill(
-                          icon: Icons.slow_motion_video,
-                          label: 'Buffering…',
+                        child: IgnorePointer(
+                          child: VlcHudPill(
+                            icon: Icons.slow_motion_video,
+                            label: 'Buffering…',
+                          ),
                         ),
                       ),
 
@@ -740,6 +746,19 @@ class _PlayerPageState extends ConsumerState<PlayerPage> {
                                 toolsButtonFocusNode: _toolsFocusNode,
                                 onBack: () => unawaited(_leavePlayer()),
                                 onKeepAlive: notifier.showControls,
+                                previewControllerListenable:
+                                    _scrubThumbs.controllerNotifier,
+                                onScrubPreview: (Duration target) {
+                                  final MediaFile? currentFile = uiState.file;
+                                  if (currentFile != null) {
+                                    unawaited(
+                                      _scrubThumbs.requestFrame(
+                                        currentFile,
+                                        target,
+                                      ),
+                                    );
+                                  }
+                                },
                                 onInteractionStart:
                                     notifier.beginControlsInteraction,
                                 onInteractionEnd:
@@ -863,6 +882,8 @@ class PlayerControlsOverlay extends StatefulWidget {
     this.onPrevEpisode,
     this.onNextEpisode,
     this.onKeepAlive,
+    this.previewControllerListenable,
+    this.onScrubPreview,
     this.onInteractionStart,
     this.onInteractionEnd,
     this.tvMode = false,
@@ -895,6 +916,8 @@ class PlayerControlsOverlay extends StatefulWidget {
   final VoidCallback? onPrevEpisode;
   final VoidCallback? onNextEpisode;
   final VoidCallback? onKeepAlive;
+  final ValueListenable<VideoController?>? previewControllerListenable;
+  final void Function(Duration target)? onScrubPreview;
   final VoidCallback? onInteractionStart;
   final VoidCallback? onInteractionEnd;
   final bool tvMode;
@@ -1259,8 +1282,8 @@ class _PlayerControlsOverlayState extends State<PlayerControlsOverlay> {
                   ),
                 ),
 
-                // Cinema Center Transport Controls
-                if (ready)
+                // Cinema Center Transport Controls (hidden during buffering/loading)
+                if (ready && !playback.buffering)
                   Center(
                     child: Row(
                       mainAxisAlignment: MainAxisAlignment.center,
@@ -1427,6 +1450,8 @@ class _PlayerControlsOverlayState extends State<PlayerControlsOverlay> {
                               fraction: _scrubFraction!,
                               position: playback.position,
                               duration: playback.duration,
+                              previewControllerListenable:
+                                  widget.previewControllerListenable,
                             ),
                           GestureDetector(
                             behavior: HitTestBehavior.opaque,
@@ -1474,8 +1499,23 @@ class _PlayerControlsOverlayState extends State<PlayerControlsOverlay> {
                                         bookmarks: uiState.bookmarks,
                                         onSeek: onSeekTo,
                                         enabled: ready,
-                                        onScrubFraction: (double? v) =>
-                                            setState(() => _scrubFraction = v),
+                                        onScrubFraction: (double? v) {
+                                          setState(() => _scrubFraction = v);
+                                          if (v != null &&
+                                              playback.duration >
+                                                  Duration.zero) {
+                                            widget.onScrubPreview?.call(
+                                              Duration(
+                                                milliseconds:
+                                                    (v *
+                                                            playback
+                                                                .duration
+                                                                .inMilliseconds)
+                                                        .round(),
+                                              ),
+                                            );
+                                          }
+                                        },
                                         onInteractionStart: onInteractionStart,
                                         onInteractionEnd: onInteractionEnd,
                                       ),
@@ -1868,11 +1908,13 @@ class _SeekPreviewCard extends StatelessWidget {
     required this.fraction,
     required this.position,
     required this.duration,
+    this.previewControllerListenable,
   });
 
   final double fraction;
   final Duration position;
   final Duration duration;
+  final ValueListenable<VideoController?>? previewControllerListenable;
 
   @override
   Widget build(BuildContext context) {
@@ -1884,7 +1926,29 @@ class _SeekPreviewCard extends StatelessWidget {
     final String sign = deltaSecs >= 0 ? '+' : '-';
     final String deltaLabel =
         '$sign${formatDuration(Duration(seconds: deltaSecs.abs()))}';
-    const double cardWidth = 152;
+    const double cardWidth = 176;
+    const double cardHeight = 132;
+
+    Widget frameBox() {
+      if (previewControllerListenable == null) {
+        return const _PreviewPlaceholderFrame();
+      }
+      return ValueListenableBuilder<VideoController?>(
+        valueListenable: previewControllerListenable!,
+        builder: (BuildContext context, VideoController? ctrl, _) {
+          if (ctrl == null) {
+            return const _PreviewPlaceholderFrame();
+          }
+          return Video(
+            controller: ctrl,
+            fit: BoxFit.cover,
+            fill: const Color(0xFF141418),
+            controls: null,
+            pauseUponEnteringBackgroundMode: false,
+          );
+        },
+      );
+    }
 
     return Padding(
       padding: const EdgeInsets.only(bottom: 8),
@@ -1898,90 +1962,86 @@ class _SeekPreviewCard extends StatelessWidget {
           final double left = (thumbX - cardWidth / 2).clamp(0.0, maxLeft);
           return SizedBox(
             width: box.maxWidth,
-            height: 66,
+            height: cardHeight + 2,
             child: Stack(
               children: <Widget>[
                 Positioned(
                   left: left,
                   child: ClipRRect(
                     borderRadius: BorderRadius.circular(AppSpacing.radiusMd),
-                    child: BackdropFilter(
-                      filter: ImageFilter.blur(sigmaX: 12, sigmaY: 12),
-                      child: Container(
-                        width: cardWidth,
-                        height: 64,
-                        decoration: BoxDecoration(
-                          gradient: const LinearGradient(
-                            begin: Alignment.topLeft,
-                            end: Alignment.bottomRight,
-                            colors: <Color>[
-                              Color(0xEE1F1F26),
-                              Color(0xEE101014),
-                            ],
-                          ),
-                          borderRadius: BorderRadius.circular(
-                            AppSpacing.radiusMd,
-                          ),
-                          border: Border.all(
-                            color: Colors.white.withValues(alpha: 0.24),
-                          ),
-                          boxShadow: const <BoxShadow>[
-                            BoxShadow(
-                              color: Color(0x88000000),
-                              blurRadius: 16,
-                              offset: Offset(0, 4),
-                            ),
-                          ],
+                    child: Container(
+                      width: cardWidth,
+                      height: cardHeight,
+                      decoration: BoxDecoration(
+                        color: const Color(0xFF121216),
+                        borderRadius: BorderRadius.circular(
+                          AppSpacing.radiusMd,
                         ),
-                        child: Column(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                          children: <Widget>[
-                            Expanded(
-                              child: Padding(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: AppSpacing.md,
-                                  vertical: 6,
-                                ),
-                                child: Column(
-                                  mainAxisAlignment: MainAxisAlignment.center,
-                                  children: <Widget>[
-                                    Text(
-                                      formatDuration(target),
-                                      style: AppTextStyles.title.copyWith(
-                                        fontSize: 16,
-                                        fontWeight: FontWeight.w800,
-                                        fontFeatures: const <FontFeature>[
-                                          FontFeature.tabularFigures(),
-                                        ],
-                                      ),
+                        border: Border.all(
+                          color: Colors.white.withValues(alpha: 0.28),
+                          width: 1.2,
+                        ),
+                        boxShadow: const <BoxShadow>[
+                          BoxShadow(
+                            color: Color(0xAA000000),
+                            blurRadius: 18,
+                            offset: Offset(0, 6),
+                          ),
+                        ],
+                      ),
+                      child: Column(
+                        children: <Widget>[
+                          SizedBox(
+                            width: cardWidth,
+                            height: 96,
+                            child: frameBox(),
+                          ),
+                          Expanded(
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: AppSpacing.sm,
+                              ),
+                              color: const Color(0xEE101014),
+                              child: Row(
+                                mainAxisAlignment:
+                                    MainAxisAlignment.spaceBetween,
+                                children: <Widget>[
+                                  Text(
+                                    formatDuration(target),
+                                    style: AppTextStyles.caption.copyWith(
+                                      color: AppColors.primaryText,
+                                      fontSize: 13,
+                                      fontWeight: FontWeight.w800,
+                                      fontFeatures: const <FontFeature>[
+                                        FontFeature.tabularFigures(),
+                                      ],
                                     ),
-                                    const SizedBox(height: 2),
-                                    Text(
-                                      deltaLabel,
-                                      style: AppTextStyles.caption.copyWith(
-                                        color: deltaSecs >= 0
-                                            ? const Color(0xFF90EE90)
-                                            : const Color(0xFFFFB74D),
-                                        fontWeight: FontWeight.w600,
-                                        fontFeatures: const <FontFeature>[
-                                          FontFeature.tabularFigures(),
-                                        ],
-                                      ),
+                                  ),
+                                  Text(
+                                    deltaLabel,
+                                    style: AppTextStyles.caption.copyWith(
+                                      color: deltaSecs >= 0
+                                          ? const Color(0xFF90EE90)
+                                          : const Color(0xFFFFB74D),
+                                      fontWeight: FontWeight.w600,
+                                      fontFeatures: const <FontFeature>[
+                                        FontFeature.tabularFigures(),
+                                      ],
                                     ),
-                                  ],
-                                ),
+                                  ),
+                                ],
                               ),
                             ),
-                            LinearProgressIndicator(
-                              value: fraction.clamp(0.0, 1.0),
-                              minHeight: 3,
-                              backgroundColor: Colors.white12,
-                              valueColor: const AlwaysStoppedAnimation<Color>(
-                                AppColors.accent,
-                              ),
+                          ),
+                          LinearProgressIndicator(
+                            value: fraction.clamp(0.0, 1.0),
+                            minHeight: 3,
+                            backgroundColor: Colors.white12,
+                            valueColor: const AlwaysStoppedAnimation<Color>(
+                              AppColors.accent,
                             ),
-                          ],
-                        ),
+                          ),
+                        ],
                       ),
                     ),
                   ),
@@ -1990,6 +2050,30 @@ class _SeekPreviewCard extends StatelessWidget {
             ),
           );
         },
+      ),
+    );
+  }
+}
+
+class _PreviewPlaceholderFrame extends StatelessWidget {
+  const _PreviewPlaceholderFrame();
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      decoration: const BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: <Color>[Color(0xFF23232A), Color(0xFF141418)],
+        ),
+      ),
+      child: Center(
+        child: Icon(
+          Icons.movie_filter_outlined,
+          size: 28,
+          color: Colors.white.withValues(alpha: 0.25),
+        ),
       ),
     );
   }
