@@ -51,3 +51,8 @@ app.*.map.json
 android/app/google-services.json
 ios/Runner/GoogleService-Info.plist
 macos/Runner/GoogleService-Info.plist
+
+# Branding source files (generated media + tool metadata; the committed
+# PNG/SVG derivatives live in docs/branding/)
+docs/branding/*.webp
+docs/branding/*.json
