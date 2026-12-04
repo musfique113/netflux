@@ -1,153 +1,132 @@
-# Netflux
+<p align="center">
+  <img src="docs/branding/logo.svg" alt="Netflux logo" width="600">
+</p>
 
-A personal media library and player with a Netflix / Prime Video-style
-experience. Browse your own downloaded movies and TV shows, track watch
-progress, and sync it across devices.
+<p align="center">
+  <a href="https://flutter.dev"><img src="https://img.shields.io/badge/Flutter-3.50-02569B?logo=flutter" alt="Flutter 3.50"></a>
+  <a href="https://dart.dev"><img src="https://img.shields.io/badge/Dart-3.x-0175C2?logo=dart" alt="Dart"></a>
+  <img src="https://img.shields.io/badge/Platform-Android%20%7C%20Android%20TV%20%7C%20iOS%20%7C%20macOS%20%7C%20Windows-141414" alt="Platforms">
+  <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-E50914" alt="License: MIT"></a>
+  <img src="https://img.shields.io/badge/PRs-welcome-E50914" alt="PRs welcome">
+</p>
 
-M0 is the app shell only: navigation, design system, and demo content.
-M1 adds the local library: Drift database, TMDB metadata, filename
-parsing, and file import with automatic TMDB matching. Playback and sync
-arrive in later milestones.
+<p align="center"><strong>Your movies. Your TV. Your library.</strong></p>
 
-## Status
+Netflux is a personal media library and player with a Netflix / Prime Video-style
+experience. It plays **your own downloaded movies and TV shows** — no streaming
+service, no DRM, no account required. TMDB supplies posters, backdrops, cast,
+and synopses; everything else lives on your device.
 
-- M0 — App shell, design system, demo rows, working My List state
-- M1 — Local library: Drift database, TMDB client, filename parser,
-  file/folder import with TMDB matching and manual match (done)
-- M2 — Player: media_kit, audio/subtitle tracks, speed, resume, PiP
-- M3 — Progress and discovery: Continue Watching, history, watchlist
-- M4 — Android TV layouts and D-pad navigation (done): TV detection via
-  a MethodChannel to Android UiModeManager, 10-foot leanback home with a
-  left nav rail, large poster cards with a scale-up + accent-border focus
-  state, D-pad navigation everywhere including the player (left/right
-  seeks ∓10s, center toggles play-pause, up/down shows controls), and a
-  leanback launcher entry so the same APK shows on the TV home screen.
-  The phone UI is unchanged when not on TV. Preview the TV layout on a
-  phone with `--dart-define FORCE_TV_UI=true` (a preview aid, not a
-  feature). M4 tests: TV detection with a fake method channel, D-pad
-  focus traversal through the shell and rows, and TV player key handling.
-- M5 — Sync: Firebase Auth + Firestore (done — code-complete, config-gated:
-  see "Enable sync" below)
-- M6 — Desktop and iOS polish (done): keyboard shortcuts, desktop-adaptive
-  layouts with a nav rail and capped content width, hover/focus states on
-  poster cards, and a cross-platform hygiene audit. iOS/macOS/Windows
-  builds were not run in this sandbox (no Mac/Windows machine, no Linux
-  toolchain) — see "Desktop" below.
+- **Library** — import files or whole folders; filenames are parsed and
+  auto-matched to TMDB titles, with manual matching when the guess is wrong.
+- **Player** — media_kit playback with audio/subtitle track switching
+  (including `.srt` / `.vtt` / `.ass` sidecars), 0.5–2x speed, subtitle
+  styling, fit modes, and picture-in-picture on Android.
+- **Progress** — resume exactly where you left off, per movie and per
+  episode; Continue Watching and playback history; watched indicators.
+- **Discovery** — watchlist, "Because you watched" genre recommendations,
+  and full-text search across TMDB.
+- **Android TV** — a 10-foot leanback UI with D-pad navigation everywhere,
+  including the player (left/right seeks ∓10s, center toggles play/pause).
+- **Sync (optional)** — Firebase Auth + Firestore syncs progress, watchlist,
+  and preferences across devices. Off by default; local-first with an
+  offline queue, last-write-wins per item.
+- **Desktop** — keyboard shortcuts, adaptive layouts with a nav rail on wide
+  screens, hover and focus states.
 
-## Tech stack
+## Screenshots
 
-- Flutter 3.50.1 (latest stable)
-- flutter_riverpod 3.5.0 for state management
-- Clean architecture: `lib/core` + `lib/features`, one use case per file
-- Playback (M2): media_kit
-- Local database (M1): Drift (SQLite)
-- Metadata (M1): TMDB API
-- Sync (M5): Firebase Auth + Firestore
+<table>
+  <tr>
+    <td><img src="docs/screenshots/home.png" alt="Home" width="250"></td>
+    <td><img src="docs/screenshots/details.png" alt="Title details" width="250"></td>
+    <td><img src="docs/screenshots/search.png" alt="Search" width="250"></td>
+  </tr>
+  <tr>
+    <td align="center">Home</td>
+    <td align="center">Title details</td>
+    <td align="center">Search</td>
+  </tr>
+</table>
 
-## Folder structure
+<table>
+  <tr>
+    <td><img src="docs/screenshots/tv_home.png" alt="Android TV home"></td>
+  </tr>
+  <tr>
+    <td align="center">Android TV — leanback home</td>
+  </tr>
+  <tr>
+    <td><img src="docs/screenshots/tv_details.png" alt="Android TV details"></td>
+  </tr>
+  <tr>
+    <td align="center">Android TV — title details</td>
+  </tr>
+</table>
 
-```
-lib/
-  main.dart
-  app.dart
-  core/
-    constants/      demo data (M0 only, replaced by real data in M1)
-    providers/      Riverpod providers for shell state
-    theme/          design tokens: colors, text styles, spacing, ThemeData
-    widgets/        reusable UI: poster card, content row, hero banner,
-                    section header, empty state, title details sheet
-  features/
-    home/           presentation/pages/home_page.dart
-    search/         presentation/pages/search_page.dart
-    downloads/      presentation/pages/downloads_page.dart
-    mylist/         presentation/pages/mylist_page.dart
-    library/        domain (entities, repositories, usecases, filename
-                    parser), data (TMDB client, Drift database,
-                    repository impl), presentation (providers, import
-                    flow, manual match dialog)
-    tv/             presentation/pages (TvShell, home, search, downloads,
-                    my list, history, details) and widgets (TvFocusable,
-                    TvPosterCard, TvContentRow) — 10-foot UI, D-pad only
-    playback/       presentation/widgets/tv_player_keys.dart — D-pad key
-                    resolution for the player
-```
+Screenshots are rendered from the real app by `test/screenshot_test.dart`
+(golden tests with real fonts and real TMDB poster art), so they stay
+in sync with the UI — run `flutter test --update-goldens
+test/screenshot_test.dart` to regenerate them.
 
-TV detection lives in `lib/core/device/tv_detection.dart`: a
-`MethodChannel` (`netflux/tv`, `isTelevision`) backed by Android
-`UiModeManager`, with a 2-second timeout so a silent platform never
-blocks startup, plus the `--dart-define FORCE_TV_UI` preview override.
-`AppShell` (`lib/app.dart`) switches between `TvShell` and `PhoneShell`
-from `tvModeProvider`; the phone shell is untouched by TV mode.
+## Getting started
 
-Each feature follows clean architecture as it grows:
+### Prerequisites
 
-```
-features/<name>/
-  domain/
-    entities/
-    repositories/
-    usecases/       one use case per file, pure Dart, no Flutter imports
-  data/
-    models/
-    datasources/
-    repositories/
-  presentation/
-    pages/
-    widgets/
-    providers/
+- Flutter 3.50+ (latest stable)
+- Android SDK (API 34+) for Android builds, or Xcode for iOS
+- A free [TMDB API key](https://www.themoviedb.org/settings/api) (v3 auth)
+
+### Run
+
+```sh
+git clone https://github.com/rafixox/netflux.git
+cd netflux
+flutter pub get
+flutter run --dart-define TMDB_API_KEY=<your key>
 ```
 
-Layer rules: presentation depends on domain, data implements domain
-contracts, domain depends on nothing. No code comments anywhere in the
-codebase by project convention.
+The key is passed at build time and is never committed — the app reads it
+with `String.fromEnvironment('TMDB_API_KEY')`. Without a key the app falls
+back to built-in demo titles, so it always runs. With a key, Home shows live
+TMDB trending, Search queries TMDB, and file import auto-matches filenames.
+TMDB requests are cached in memory for 10 minutes.
 
-## Design system
-
-Netflix-dark tokens in `lib/core/theme/`:
-
-- Background `#141414`, surface `#1F1F1F`, cards `#2A2A2A`
-- Accent red `#E50914`
-- Primary text white, secondary text `#B3B3B3`
-
-Reusable widgets live in `lib/core/widgets/` and every screen is built
-from them, so phone, TV, and desktop stay consistent.
-
-## TMDB API key
-
-The TMDB key is never committed to the repo. Pass it at build time:
+### Build the Android APK
 
 ```sh
 flutter build apk --release --dart-define TMDB_API_KEY=<your key>
 ```
 
-The app reads it with `const String.fromEnvironment('TMDB_API_KEY')`.
-Without a key the app falls back to the built-in demo titles, so it
-always runs. With a key, Home shows live TMDB trending, Search queries
-TMDB, and file import auto-matches filenames to TMDB titles. TMDB
-requests are cached in memory for 10 minutes and kept modest to stay
-under the 40 requests / 10 seconds limit.
+The APK is at `build/app/outputs/flutter-apk/app-release.apk`. It is signed
+with the debug key, so install it by sideloading (allow install from unknown
+sources). The same APK also appears on the Android TV home screen thanks to
+the leanback launcher entry.
 
-## Enable sync (M5)
+Preview the TV layout on a phone with:
 
-Sync is off by default and the app runs exactly as before (local-only
-Drift) until you enable it. No Firebase project exists yet and no
-`google-services.json` is in the repo. To turn sync on:
+```sh
+flutter run --dart-define FORCE_TV_UI=true --dart-define TMDB_API_KEY=<your key>
+```
 
-1. Create a Firebase project at console.firebase.google.com (any name).
-2. In the project, enable Authentication → Sign-in method → Google,
-   and create a Firestore database in Native mode (production mode is
-   fine; add rules that only let a signed-in user read/write their own
-   `users/{uid}` documents).
-3. Register the Android app in the project with package name
-   `com.rafixox.netflux`, download `google-services.json`, and place it
-   in `android/app/` (never commit it — it is git-ignored).
-4. In `android/settings.gradle.kts`, add the Google services plugin to
-   the plugins block:
-   `id("com.google.gms.google-services") version "4.4.2" apply false`
-   and in `android/app/build.gradle.kts` add
-   `id("com.google.gms.google-services")` to the plugins block.
-5. Rebuild with sync enabled, passing the Firebase web-app options from
-   the project settings as dart-defines:
+## Sync (optional)
+
+Sync is off by default and the app runs fully local-only (Drift/SQLite)
+until you enable it. To turn it on:
+
+1. Create a Firebase project at
+   [console.firebase.google.com](https://console.firebase.google.com).
+2. Enable Authentication → Sign-in method → Google, and create a Firestore
+   database in Native mode. Add rules so a signed-in user can only
+   read/write their own `users/{uid}` documents.
+3. Register the Android app with package name `com.rafixox.netflux`,
+   download `google-services.json`, and place it in `android/app/`
+   (never commit it — it is git-ignored).
+4. Add the Google services plugin: `id("com.google.gms.google-services")
+   version "4.4.2" apply false` in `android/settings.gradle.kts`, and
+   `id("com.google.gms.google-services")` in `android/app/build.gradle.kts`.
+5. Rebuild with sync enabled, passing the Firebase web-app options from the
+   project settings as dart-defines:
 
 ```sh
 flutter build apk --release \
@@ -159,27 +138,17 @@ flutter build apk --release \
   --dart-define FIREBASE_PROJECT_ID=<project id>
 ```
 
-Then sign in from Downloads → the person icon → Account. Sync pushes
-local progress, watchlist, and playback preferences to Firestore under
-`users/{uid}/sync/` and pulls remote changes on sign-in and on app
-start; conflicts resolve last-write-wins on `updatedAt` per item.
-Changes made offline are queued in a local `pending_sync_ops` table
-and uploaded when the network returns, so no local write is lost.
-Without the dart-defines in step 5 the account screen shows
-"Sync is off" and the app stays local-only.
+Then sign in from Downloads → the person icon → Account. Sync pushes local
+progress, watchlist, and preferences to Firestore under
+`users/{uid}/sync/` and pulls remote changes on sign-in and app start;
+conflicts resolve last-write-wins on `updatedAt` per item. Changes made
+offline queue in a local `pending_sync_ops` table and upload when the
+network returns, so no local write is lost.
 
-## Desktop and keyboard shortcuts (M6)
+## Keyboard shortcuts
 
-Desktop (Windows/macOS/Linux) and iOS share the same codebase. Wide
-screens (≥840px) get a left nav rail instead of the bottom bar, content
-capped at 1024px (1280px at ≥1200px), more poster columns (6 at ≥840px,
-8 at ≥1200px), larger posters and a taller hero. Poster cards show a
-brightness + accent-border hover state, and keyboard focus is visible
-(white outline on cards, accent focus color on buttons), so Tab
-navigation works. The phone and TV layouts are unchanged.
-
-Keyboard shortcuts (player, desktop and phone with a hardware
-keyboard; none of them fire while typing in a text field):
+On desktop, and on phones with a hardware keyboard. Shortcuts never fire
+while typing in a text field.
 
 | Key | Action |
 | --- | --- |
@@ -188,44 +157,52 @@ keyboard; none of them fire while typing in a text field):
 | ← / → | Seek ∓5s |
 | ↑ / ↓ | Volume up / down |
 | M | Mute / unmute |
-| F | Fullscreen (desktop, via `window_manager`) |
+| F | Fullscreen (desktop) |
 | , / . or [ / ] | Slower / faster playback |
 | Esc | Exit fullscreen, otherwise close the player |
 | Ctrl+K (Cmd+K on macOS) or / | Go to Search and focus the field |
 
-Volume is persisted with the other playback preferences and syncs with
-them when sync is on.
+## Architecture
 
-Platform notes, all verified by code audit (not by running the builds
-here): `dart:io` file access and `file_picker` work on iOS, macOS,
-Windows, and Linux as well as Android; the TV `MethodChannel` has a
-2-second timeout and never blocks startup on other platforms; PiP is
-guarded to Android; the Firebase plugins are inert while sync is off
-(`Firebase.initializeApp` only runs with the M5 dart-defines). What was
-not verified here: the iOS, macOS, and Windows builds need the user's
-machines, and `flutter build linux` needs a Linux toolchain (clang++,
-ninja, GTK dev libraries) that this sandbox does not have — the build
-fails at CMake configuration for that reason, not because of the app
-code. Fullscreen uses `window_manager` 0.5.0 (MethodChannel-based);
-0.7.x was tried first and removed because its native build hook needs
-GTK dev libraries, which broke `flutter test` in this sandbox.
+Clean architecture with Riverpod, one use case per file, no code comments
+by project convention.
 
-## Build
-
-```sh
-export PATH="$HOME/workspace/flutter/bin:$PATH"
-export JAVA_HOME="$HOME/workspace/android-sdk/jdk-17"
-export ANDROID_HOME="$HOME/workspace/android-sdk"
-export JAVA_TOOL_OPTIONS="-Djava.net.preferIPv4Stack=true"
-export GRADLE_USER_HOME="$HOME/workspace/.gradle"
-gradle --stop
-flutter build apk --release
+```
+lib/
+  main.dart            entry point
+  app.dart             AppShell — switches phone / TV / desktop shells
+  core/
+    theme/             design tokens: colors, text styles, spacing
+    device/            TV detection, desktop window helpers
+    layout/            responsive breakpoints
+    widgets/           poster card, content row, hero banner, empty state
+  features/
+    library/           TMDB client, Drift database, filename parser,
+                       file/folder import with auto + manual match
+    playback/          media_kit player service, resume, PiP
+    watchlist/         persisted watchlist
+    history/           playback history, recently watched
+    recommendations/   "Because you watched" (TMDB discover)
+    tv/                10-foot UI: shell, home, details, search,
+                       downloads, my list, history, focus widgets
+    sync/              Firebase Auth + Firestore sync engine,
+                       offline queue, last-write-wins merge
 ```
 
-The sandbox Gradle setup needs the local Maven mirror
-(`~/workspace/maven-mirror/mirror.py` on 127.0.0.1:18089) and the init
-script in the Gradle home. If a VM replacement wiped it, run
-`~/workspace/gradle-env/restore.sh` first.
+Layer rules: presentation depends on domain, data implements domain
+contracts, domain depends on nothing.
+
+Design system (Netflix-dark, in `lib/core/theme/`): background `#141414`,
+surface `#1F1F1F`, cards `#2A2A2A`, accent red `#E50914`, primary text white,
+secondary text `#B3B3B3`.
+
+## Tech stack
+
+- Flutter 3.50 + Riverpod 3.5
+- Playback: [media_kit](https://github.com/media-kit/media-kit) (libmpv)
+- Local database: [Drift](https://drift.simonbinder.eu/) (SQLite)
+- Metadata: [TMDB API](https://www.themoviedb.org/documentation/api)
+- Sync: Firebase Auth + Cloud Firestore, Google Sign-In
 
 ## Tests
 
@@ -233,3 +210,40 @@ script in the Gradle home. If a VM replacement wiped it, run
 flutter analyze
 flutter test
 ```
+
+140+ unit and widget tests. Note: the full `flutter test` run can stall
+under memory pressure on small machines — run test files separately in
+that case (`flutter test test/screenshot_test.dart`, etc.).
+
+## Platform notes
+
+- **Android / Android TV** — fully supported; the same APK serves both.
+  TV detection uses a MethodChannel to Android `UiModeManager` with a
+  2-second timeout so a silent platform never blocks startup.
+- **iOS / macOS / Windows** — same codebase, same features. These builds
+  were not run in CI here (they need a Mac/Windows machine); the code is
+  audited for cross-platform issues (no Android-only imports in shared
+  code, PiP guarded to Android, TV channel timeout-guarded).
+- **Linux** — needs a desktop toolchain (clang++, ninja, GTK dev
+  libraries) that this sandbox does not have; `flutter build linux`
+  fails at CMake configuration for that reason, not because of app code.
+- **Casting** — not supported; there is no reliable Flutter Chromecast
+  path.
+
+## Contributing
+
+Contributions are welcome. Please:
+
+1. Fork the repo and create a branch from `main`.
+2. Keep the architecture rules above (clean architecture, Riverpod, one
+   use case per file, no code comments).
+3. Add or update tests for behavior changes; keep `flutter analyze`
+   clean.
+4. Open a pull request with a clear description and, for UI changes, a
+   screenshot.
+
+## License
+
+MIT — see [LICENSE](LICENSE). This project is not affiliated with
+Netflix, TMDB, or Google. Movie and TV metadata and artwork come from
+[TMDB](https://www.themoviedb.org/) under their terms of use.
