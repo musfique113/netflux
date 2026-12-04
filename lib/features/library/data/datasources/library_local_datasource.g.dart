@@ -1161,16 +1161,383 @@ class MediaFilesCompanion extends UpdateCompanion<DbMediaFile> {
   }
 }
 
+class $PlaybackProgressRowsTable extends PlaybackProgressRows
+    with TableInfo<$PlaybackProgressRowsTable, DbPlaybackProgress> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $PlaybackProgressRowsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _mediaFileIdMeta = const VerificationMeta(
+    'mediaFileId',
+  );
+  @override
+  late final GeneratedColumn<int> mediaFileId = GeneratedColumn<int>(
+    'media_file_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _positionMsMeta = const VerificationMeta(
+    'positionMs',
+  );
+  @override
+  late final GeneratedColumn<int> positionMs = GeneratedColumn<int>(
+    'position_ms',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(0),
+  );
+  static const VerificationMeta _durationMsMeta = const VerificationMeta(
+    'durationMs',
+  );
+  @override
+  late final GeneratedColumn<int> durationMs = GeneratedColumn<int>(
+    'duration_ms',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(0),
+  );
+  static const VerificationMeta _completedMeta = const VerificationMeta(
+    'completed',
+  );
+  @override
+  late final GeneratedColumn<bool> completed = GeneratedColumn<bool>(
+    'completed',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("completed" IN (0, 1))',
+    ),
+    defaultValue: const Constant(false),
+  );
+  static const VerificationMeta _updatedAtMeta = const VerificationMeta(
+    'updatedAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> updatedAt = GeneratedColumn<DateTime>(
+    'updated_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: false,
+    defaultValue: currentDateAndTime,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    mediaFileId,
+    positionMs,
+    durationMs,
+    completed,
+    updatedAt,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'playback_progress_rows';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<DbPlaybackProgress> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('media_file_id')) {
+      context.handle(
+        _mediaFileIdMeta,
+        mediaFileId.isAcceptableOrUnknown(
+          data['media_file_id']!,
+          _mediaFileIdMeta,
+        ),
+      );
+    }
+    if (data.containsKey('position_ms')) {
+      context.handle(
+        _positionMsMeta,
+        positionMs.isAcceptableOrUnknown(data['position_ms']!, _positionMsMeta),
+      );
+    }
+    if (data.containsKey('duration_ms')) {
+      context.handle(
+        _durationMsMeta,
+        durationMs.isAcceptableOrUnknown(data['duration_ms']!, _durationMsMeta),
+      );
+    }
+    if (data.containsKey('completed')) {
+      context.handle(
+        _completedMeta,
+        completed.isAcceptableOrUnknown(data['completed']!, _completedMeta),
+      );
+    }
+    if (data.containsKey('updated_at')) {
+      context.handle(
+        _updatedAtMeta,
+        updatedAt.isAcceptableOrUnknown(data['updated_at']!, _updatedAtMeta),
+      );
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {mediaFileId};
+  @override
+  DbPlaybackProgress map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return DbPlaybackProgress(
+      mediaFileId: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}media_file_id'],
+      )!,
+      positionMs: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}position_ms'],
+      )!,
+      durationMs: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}duration_ms'],
+      )!,
+      completed: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}completed'],
+      )!,
+      updatedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}updated_at'],
+      )!,
+    );
+  }
+
+  @override
+  $PlaybackProgressRowsTable createAlias(String alias) {
+    return $PlaybackProgressRowsTable(attachedDatabase, alias);
+  }
+}
+
+class DbPlaybackProgress extends DataClass
+    implements Insertable<DbPlaybackProgress> {
+  final int mediaFileId;
+  final int positionMs;
+  final int durationMs;
+  final bool completed;
+  final DateTime updatedAt;
+  const DbPlaybackProgress({
+    required this.mediaFileId,
+    required this.positionMs,
+    required this.durationMs,
+    required this.completed,
+    required this.updatedAt,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['media_file_id'] = Variable<int>(mediaFileId);
+    map['position_ms'] = Variable<int>(positionMs);
+    map['duration_ms'] = Variable<int>(durationMs);
+    map['completed'] = Variable<bool>(completed);
+    map['updated_at'] = Variable<DateTime>(updatedAt);
+    return map;
+  }
+
+  PlaybackProgressRowsCompanion toCompanion(bool nullToAbsent) {
+    return PlaybackProgressRowsCompanion(
+      mediaFileId: Value(mediaFileId),
+      positionMs: Value(positionMs),
+      durationMs: Value(durationMs),
+      completed: Value(completed),
+      updatedAt: Value(updatedAt),
+    );
+  }
+
+  factory DbPlaybackProgress.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return DbPlaybackProgress(
+      mediaFileId: serializer.fromJson<int>(json['mediaFileId']),
+      positionMs: serializer.fromJson<int>(json['positionMs']),
+      durationMs: serializer.fromJson<int>(json['durationMs']),
+      completed: serializer.fromJson<bool>(json['completed']),
+      updatedAt: serializer.fromJson<DateTime>(json['updatedAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'mediaFileId': serializer.toJson<int>(mediaFileId),
+      'positionMs': serializer.toJson<int>(positionMs),
+      'durationMs': serializer.toJson<int>(durationMs),
+      'completed': serializer.toJson<bool>(completed),
+      'updatedAt': serializer.toJson<DateTime>(updatedAt),
+    };
+  }
+
+  DbPlaybackProgress copyWith({
+    int? mediaFileId,
+    int? positionMs,
+    int? durationMs,
+    bool? completed,
+    DateTime? updatedAt,
+  }) => DbPlaybackProgress(
+    mediaFileId: mediaFileId ?? this.mediaFileId,
+    positionMs: positionMs ?? this.positionMs,
+    durationMs: durationMs ?? this.durationMs,
+    completed: completed ?? this.completed,
+    updatedAt: updatedAt ?? this.updatedAt,
+  );
+  DbPlaybackProgress copyWithCompanion(PlaybackProgressRowsCompanion data) {
+    return DbPlaybackProgress(
+      mediaFileId: data.mediaFileId.present
+          ? data.mediaFileId.value
+          : this.mediaFileId,
+      positionMs: data.positionMs.present
+          ? data.positionMs.value
+          : this.positionMs,
+      durationMs: data.durationMs.present
+          ? data.durationMs.value
+          : this.durationMs,
+      completed: data.completed.present ? data.completed.value : this.completed,
+      updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('DbPlaybackProgress(')
+          ..write('mediaFileId: $mediaFileId, ')
+          ..write('positionMs: $positionMs, ')
+          ..write('durationMs: $durationMs, ')
+          ..write('completed: $completed, ')
+          ..write('updatedAt: $updatedAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode =>
+      Object.hash(mediaFileId, positionMs, durationMs, completed, updatedAt);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is DbPlaybackProgress &&
+          other.mediaFileId == this.mediaFileId &&
+          other.positionMs == this.positionMs &&
+          other.durationMs == this.durationMs &&
+          other.completed == this.completed &&
+          other.updatedAt == this.updatedAt);
+}
+
+class PlaybackProgressRowsCompanion
+    extends UpdateCompanion<DbPlaybackProgress> {
+  final Value<int> mediaFileId;
+  final Value<int> positionMs;
+  final Value<int> durationMs;
+  final Value<bool> completed;
+  final Value<DateTime> updatedAt;
+  const PlaybackProgressRowsCompanion({
+    this.mediaFileId = const Value.absent(),
+    this.positionMs = const Value.absent(),
+    this.durationMs = const Value.absent(),
+    this.completed = const Value.absent(),
+    this.updatedAt = const Value.absent(),
+  });
+  PlaybackProgressRowsCompanion.insert({
+    this.mediaFileId = const Value.absent(),
+    this.positionMs = const Value.absent(),
+    this.durationMs = const Value.absent(),
+    this.completed = const Value.absent(),
+    this.updatedAt = const Value.absent(),
+  });
+  static Insertable<DbPlaybackProgress> custom({
+    Expression<int>? mediaFileId,
+    Expression<int>? positionMs,
+    Expression<int>? durationMs,
+    Expression<bool>? completed,
+    Expression<DateTime>? updatedAt,
+  }) {
+    return RawValuesInsertable({
+      if (mediaFileId != null) 'media_file_id': mediaFileId,
+      if (positionMs != null) 'position_ms': positionMs,
+      if (durationMs != null) 'duration_ms': durationMs,
+      if (completed != null) 'completed': completed,
+      if (updatedAt != null) 'updated_at': updatedAt,
+    });
+  }
+
+  PlaybackProgressRowsCompanion copyWith({
+    Value<int>? mediaFileId,
+    Value<int>? positionMs,
+    Value<int>? durationMs,
+    Value<bool>? completed,
+    Value<DateTime>? updatedAt,
+  }) {
+    return PlaybackProgressRowsCompanion(
+      mediaFileId: mediaFileId ?? this.mediaFileId,
+      positionMs: positionMs ?? this.positionMs,
+      durationMs: durationMs ?? this.durationMs,
+      completed: completed ?? this.completed,
+      updatedAt: updatedAt ?? this.updatedAt,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (mediaFileId.present) {
+      map['media_file_id'] = Variable<int>(mediaFileId.value);
+    }
+    if (positionMs.present) {
+      map['position_ms'] = Variable<int>(positionMs.value);
+    }
+    if (durationMs.present) {
+      map['duration_ms'] = Variable<int>(durationMs.value);
+    }
+    if (completed.present) {
+      map['completed'] = Variable<bool>(completed.value);
+    }
+    if (updatedAt.present) {
+      map['updated_at'] = Variable<DateTime>(updatedAt.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('PlaybackProgressRowsCompanion(')
+          ..write('mediaFileId: $mediaFileId, ')
+          ..write('positionMs: $positionMs, ')
+          ..write('durationMs: $durationMs, ')
+          ..write('completed: $completed, ')
+          ..write('updatedAt: $updatedAt')
+          ..write(')'))
+        .toString();
+  }
+}
+
 abstract class _$LibraryDatabase extends GeneratedDatabase {
   _$LibraryDatabase(QueryExecutor e) : super(e);
   $LibraryDatabaseManager get managers => $LibraryDatabaseManager(this);
   late final $TitlesTable titles = $TitlesTable(this);
   late final $MediaFilesTable mediaFiles = $MediaFilesTable(this);
+  late final $PlaybackProgressRowsTable playbackProgressRows =
+      $PlaybackProgressRowsTable(this);
   @override
   Iterable<TableInfo<Table, Object?>> get allTables =>
       allSchemaEntities.whereType<TableInfo<Table, Object?>>();
   @override
-  List<DatabaseSchemaEntity> get allSchemaEntities => [titles, mediaFiles];
+  List<DatabaseSchemaEntity> get allSchemaEntities => [
+    titles,
+    mediaFiles,
+    playbackProgressRows,
+  ];
 }
 
 typedef $$TitlesTableCreateCompanionBuilder = TitlesCompanion Function({
@@ -1947,6 +2314,233 @@ typedef $$MediaFilesTableProcessedTableManager =
       DbMediaFile,
       PrefetchHooks Function({bool titleId})
     >;
+typedef $$PlaybackProgressRowsTableCreateCompanionBuilder =
+    PlaybackProgressRowsCompanion Function({
+      Value<int> mediaFileId,
+      Value<int> positionMs,
+      Value<int> durationMs,
+      Value<bool> completed,
+      Value<DateTime> updatedAt,
+    });
+typedef $$PlaybackProgressRowsTableUpdateCompanionBuilder =
+    PlaybackProgressRowsCompanion Function({
+      Value<int> mediaFileId,
+      Value<int> positionMs,
+      Value<int> durationMs,
+      Value<bool> completed,
+      Value<DateTime> updatedAt,
+    });
+
+class $$PlaybackProgressRowsTableFilterComposer
+    extends Composer<_$LibraryDatabase, $PlaybackProgressRowsTable> {
+  $$PlaybackProgressRowsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<int> get mediaFileId => $composableBuilder(
+    column: $table.mediaFileId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get positionMs => $composableBuilder(
+    column: $table.positionMs,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get durationMs => $composableBuilder(
+    column: $table.durationMs,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get completed => $composableBuilder(
+    column: $table.completed,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$PlaybackProgressRowsTableOrderingComposer
+    extends Composer<_$LibraryDatabase, $PlaybackProgressRowsTable> {
+  $$PlaybackProgressRowsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<int> get mediaFileId => $composableBuilder(
+    column: $table.mediaFileId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get positionMs => $composableBuilder(
+    column: $table.positionMs,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get durationMs => $composableBuilder(
+    column: $table.durationMs,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<bool> get completed => $composableBuilder(
+    column: $table.completed,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$PlaybackProgressRowsTableAnnotationComposer
+    extends Composer<_$LibraryDatabase, $PlaybackProgressRowsTable> {
+  $$PlaybackProgressRowsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<int> get mediaFileId => $composableBuilder(
+    column: $table.mediaFileId,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get positionMs => $composableBuilder(
+    column: $table.positionMs,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get durationMs => $composableBuilder(
+    column: $table.durationMs,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<bool> get completed =>
+      $composableBuilder(column: $table.completed, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get updatedAt =>
+      $composableBuilder(column: $table.updatedAt, builder: (column) => column);
+}
+
+class $$PlaybackProgressRowsTableTableManager
+    extends
+        RootTableManager<
+          _$LibraryDatabase,
+          $PlaybackProgressRowsTable,
+          DbPlaybackProgress,
+          $$PlaybackProgressRowsTableFilterComposer,
+          $$PlaybackProgressRowsTableOrderingComposer,
+          $$PlaybackProgressRowsTableAnnotationComposer,
+          $$PlaybackProgressRowsTableCreateCompanionBuilder,
+          $$PlaybackProgressRowsTableUpdateCompanionBuilder,
+          (
+            DbPlaybackProgress,
+            BaseReferences<
+              _$LibraryDatabase,
+              $PlaybackProgressRowsTable,
+              DbPlaybackProgress
+            >,
+          ),
+          DbPlaybackProgress,
+          PrefetchHooks Function()
+        > {
+  $$PlaybackProgressRowsTableTableManager(
+    _$LibraryDatabase db,
+    $PlaybackProgressRowsTable table,
+  ) : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$PlaybackProgressRowsTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$PlaybackProgressRowsTableOrderingComposer(
+                $db: db,
+                $table: table,
+              ),
+          createComputedFieldComposer: () =>
+              $$PlaybackProgressRowsTableAnnotationComposer(
+                $db: db,
+                $table: table,
+              ),
+          updateCompanionCallback:
+              ({
+                Value<int> mediaFileId = const Value.absent(),
+                Value<int> positionMs = const Value.absent(),
+                Value<int> durationMs = const Value.absent(),
+                Value<bool> completed = const Value.absent(),
+                Value<DateTime> updatedAt = const Value.absent(),
+              }) => PlaybackProgressRowsCompanion(
+                mediaFileId: mediaFileId,
+                positionMs: positionMs,
+                durationMs: durationMs,
+                completed: completed,
+                updatedAt: updatedAt,
+              ),
+          createCompanionCallback:
+              ({
+                Value<int> mediaFileId = const Value.absent(),
+                Value<int> positionMs = const Value.absent(),
+                Value<int> durationMs = const Value.absent(),
+                Value<bool> completed = const Value.absent(),
+                Value<DateTime> updatedAt = const Value.absent(),
+              }) => PlaybackProgressRowsCompanion.insert(
+                mediaFileId: mediaFileId,
+                positionMs: positionMs,
+                durationMs: durationMs,
+                completed: completed,
+                updatedAt: updatedAt,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$PlaybackProgressRowsTable, DbPlaybackProgress>(
+                    table,
+                  ),
+                  BaseReferences<
+                    _$LibraryDatabase,
+                    $PlaybackProgressRowsTable,
+                    DbPlaybackProgress
+                  >(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$PlaybackProgressRowsTableProcessedTableManager =
+    ProcessedTableManager<
+      _$LibraryDatabase,
+      $PlaybackProgressRowsTable,
+      DbPlaybackProgress,
+      $$PlaybackProgressRowsTableFilterComposer,
+      $$PlaybackProgressRowsTableOrderingComposer,
+      $$PlaybackProgressRowsTableAnnotationComposer,
+      $$PlaybackProgressRowsTableCreateCompanionBuilder,
+      $$PlaybackProgressRowsTableUpdateCompanionBuilder,
+      (
+        DbPlaybackProgress,
+        BaseReferences<
+          _$LibraryDatabase,
+          $PlaybackProgressRowsTable,
+          DbPlaybackProgress
+        >,
+      ),
+      DbPlaybackProgress,
+      PrefetchHooks Function()
+    >;
 
 class $LibraryDatabaseManager {
   final _$LibraryDatabase _db;
@@ -1955,4 +2549,6 @@ class $LibraryDatabaseManager {
       $$TitlesTableTableManager(_db, _db.titles);
   $$MediaFilesTableTableManager get mediaFiles =>
       $$MediaFilesTableTableManager(_db, _db.mediaFiles);
+  $$PlaybackProgressRowsTableTableManager get playbackProgressRows =>
+      $$PlaybackProgressRowsTableTableManager(_db, _db.playbackProgressRows);
 }

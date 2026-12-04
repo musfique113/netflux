@@ -5,6 +5,7 @@ import 'package:drift_flutter/drift_flutter.dart';
 
 import '../../domain/entities/media_file.dart';
 import '../../domain/entities/media_title.dart';
+import '../../../playback/domain/entities/playback_progress.dart';
 
 part 'library_local_datasource.g.dart';
 
@@ -52,6 +53,23 @@ class MediaFiles extends Table {
       dateTime().withDefault(currentDateAndTime)();
 }
 
+@DataClassName('DbPlaybackProgress')
+class PlaybackProgressRows extends Table {
+  IntColumn get mediaFileId => integer()();
+
+  IntColumn get positionMs => integer().withDefault(const Constant(0))();
+
+  IntColumn get durationMs => integer().withDefault(const Constant(0))();
+
+  BoolColumn get completed => boolean().withDefault(const Constant(false))();
+
+  DateTimeColumn get updatedAt =>
+      dateTime().withDefault(currentDateAndTime)();
+
+  @override
+  Set<Column> get primaryKey => <Column>{mediaFileId};
+}
+
 MediaTitle _rowToTitle(Title row) {
   final List<dynamic> genreJson =
       jsonDecode(row.genres) as List<dynamic>? ?? <dynamic>[];
@@ -92,14 +110,24 @@ MediaFile _rowToFile(DbMediaFile row) {
   );
 }
 
-@DriftDatabase(tables: <Type>[Titles, MediaFiles])
+@DriftDatabase(tables: <Type>[Titles, MediaFiles, PlaybackProgressRows])
 class LibraryDatabase extends _$LibraryDatabase {
   LibraryDatabase() : super(driftDatabase(name: 'netflux-library'));
 
   LibraryDatabase.forTesting(super.executor);
 
   @override
-  int get schemaVersion => 1;
+  int get schemaVersion => 2;
+
+  @override
+  MigrationStrategy get migration => MigrationStrategy(
+        onCreate: (Migrator m) async => m.createAll(),
+        onUpgrade: (Migrator m, int from, int to) async {
+          if (from < 2) {
+            await m.createTable(playbackProgressRows);
+          }
+        },
+      );
 
   Future<List<MediaTitle>> allTitles() async {
     final List<Title> rows =
@@ -194,4 +222,59 @@ class LibraryDatabase extends _$LibraryDatabase {
     await (update(mediaFiles)..where((MediaFiles f) => f.id.equals(fileId)))
         .write(MediaFilesCompanion(titleId: Value<int?>(titleId)));
   }
+
+  Future<void> upsertProgress(PlaybackProgress progress) async {
+    await into(playbackProgressRows).insertOnConflictUpdate(
+      PlaybackProgressRowsCompanion(
+        mediaFileId: Value<int>(progress.mediaFileId),
+        positionMs: Value<int>(progress.positionMs),
+        durationMs: Value<int>(progress.durationMs),
+        completed: Value<bool>(progress.completed),
+        updatedAt: Value<DateTime>(progress.updatedAt),
+      ),
+    );
+  }
+
+  Future<PlaybackProgress?> progressForFile(int mediaFileId) async {
+    final DbPlaybackProgress? row =
+        await (select(playbackProgressRows)..where(
+              (PlaybackProgressRows t) =>
+                  t.mediaFileId.equals(mediaFileId),
+            ))
+            .getSingleOrNull();
+    return row == null ? null : _rowToProgress(row);
+  }
+
+  Future<List<PlaybackProgress>> inProgressRows() async {
+    final List<DbPlaybackProgress> rows =
+        await (select(playbackProgressRows)
+              ..where(
+                (PlaybackProgressRows t) =>
+                    t.completed.equals(false) &
+                    t.positionMs.isBiggerThanValue(0),
+              )
+              ..orderBy(<OrderClauseGenerator<PlaybackProgressRows>>[
+                (PlaybackProgressRows t) =>
+                    OrderingTerm.desc(t.updatedAt),
+              ]))
+            .get();
+    return rows.map(_rowToProgress).toList();
+  }
+
+  Future<void> deleteProgress(int mediaFileId) async {
+    await (delete(playbackProgressRows)..where(
+          (PlaybackProgressRows t) => t.mediaFileId.equals(mediaFileId),
+        ))
+        .go();
+  }
+}
+
+PlaybackProgress _rowToProgress(DbPlaybackProgress row) {
+  return PlaybackProgress(
+    mediaFileId: row.mediaFileId,
+    positionMs: row.positionMs,
+    durationMs: row.durationMs,
+    completed: row.completed,
+    updatedAt: row.updatedAt,
+  );
 }
