@@ -441,43 +441,42 @@ void main() {
       expect(find.byIcon(Icons.skip_next), findsNothing);
     });
 
-    testWidgets(
-      'hides center play and 10s seek buttons while buffering',
-      (WidgetTester tester) async {
-        final PlayerUiState bufferingState = _uiState().copyWith(
-          playback: _uiState().playback.copyWith(buffering: true),
-        );
-        await tester.pumpWidget(
-          MaterialApp(
-            home: Scaffold(
-              body: PlayerControlsOverlay(
-                uiState: bufferingState,
-                onBack: () {},
-                onTogglePlay: () {},
-                onSeekBy: (_) {},
-                onSeekTo: (_) {},
-                onSetRate: (_) {},
-                onSetAudioTrack: (_) {},
-                onSetSubtitleTrack: (_) {},
-                onSetFit: () {},
-                onEnterPip: () {},
-                onToggleMute: () {},
-                onOpenSubtitleStyle: () {},
-                onPrevEpisode: () {},
-                onNextEpisode: () {},
-              ),
+    testWidgets('hides center play and 10s seek buttons while buffering', (
+      WidgetTester tester,
+    ) async {
+      final PlayerUiState bufferingState = _uiState().copyWith(
+        playback: _uiState().playback.copyWith(buffering: true),
+      );
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: PlayerControlsOverlay(
+              uiState: bufferingState,
+              onBack: () {},
+              onTogglePlay: () {},
+              onSeekBy: (_) {},
+              onSeekTo: (_) {},
+              onSetRate: (_) {},
+              onSetAudioTrack: (_) {},
+              onSetSubtitleTrack: (_) {},
+              onSetFit: () {},
+              onEnterPip: () {},
+              onToggleMute: () {},
+              onOpenSubtitleStyle: () {},
+              onPrevEpisode: () {},
+              onNextEpisode: () {},
             ),
           ),
-        );
-        await tester.pump(const Duration(milliseconds: 200));
+        ),
+      );
+      await tester.pump(const Duration(milliseconds: 200));
 
-        expect(find.byIcon(Icons.pause), findsNothing);
-        expect(find.byIcon(Icons.play_arrow), findsNothing);
-        expect(find.byIcon(Icons.replay_10), findsNothing);
-        expect(find.byIcon(Icons.forward_10), findsNothing);
-        expect(find.byIcon(Icons.skip_previous), findsNothing);
-        expect(find.byIcon(Icons.skip_next), findsNothing);
-      },
-    );
+      expect(find.byIcon(Icons.pause), findsNothing);
+      expect(find.byIcon(Icons.play_arrow), findsNothing);
+      expect(find.byIcon(Icons.replay_10), findsNothing);
+      expect(find.byIcon(Icons.forward_10), findsNothing);
+      expect(find.byIcon(Icons.skip_previous), findsNothing);
+      expect(find.byIcon(Icons.skip_next), findsNothing);
+    });
   });
 }

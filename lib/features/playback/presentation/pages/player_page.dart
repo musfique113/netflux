@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io';
 import 'dart:ui';
 
 import 'package:flutter/foundation.dart';
@@ -72,6 +73,7 @@ class _PlayerPageState extends ConsumerState<PlayerPage> {
   bool _leaving = false;
   bool _tvDrawerOpen = false;
   bool _showUnlockPill = false;
+  bool _landscapeLocked = true;
 
   // VLC gesture HUD state
   _DragMode _dragMode = _DragMode.none;
@@ -89,11 +91,58 @@ class _PlayerPageState extends ConsumerState<PlayerPage> {
   late final AppLifecycleListener _lifecycleListener;
   final ScrubThumbnailController _scrubThumbs = ScrubThumbnailController();
 
+  void _enterImmersiveFullscreen() {
+    unawaited(
+      SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky)
+          .catchError((Object _) {}),
+    );
+    if (!kIsWeb && (Platform.isAndroid || Platform.isIOS)) {
+      unawaited(
+        SystemChrome.setPreferredOrientations(
+          _landscapeLocked
+              ? const <DeviceOrientation>[
+                  DeviceOrientation.landscapeLeft,
+                  DeviceOrientation.landscapeRight,
+                ]
+              : const <DeviceOrientation>[DeviceOrientation.portraitUp],
+        ).catchError((Object _) {}),
+      );
+    }
+  }
+
+  void _exitImmersiveFullscreen() {
+    unawaited(
+      SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge)
+          .catchError((Object _) {}),
+    );
+    if (!kIsWeb && (Platform.isAndroid || Platform.isIOS)) {
+      unawaited(
+        SystemChrome.setPreferredOrientations(const <DeviceOrientation>[
+          DeviceOrientation.portraitUp,
+          DeviceOrientation.landscapeLeft,
+          DeviceOrientation.landscapeRight,
+        ]).catchError((Object _) {}),
+      );
+    }
+  }
+
+  void _toggleOrientationOrFullscreen() {
+    if (!kIsWeb && (Platform.isAndroid || Platform.isIOS)) {
+      setState(() => _landscapeLocked = !_landscapeLocked);
+      _enterImmersiveFullscreen();
+      _notifier.showControls();
+    } else {
+      unawaited(_notifier.toggleFullscreen());
+    }
+  }
+
   @override
   void initState() {
     super.initState();
+    _enterImmersiveFullscreen();
     _notifier = ref.read(playerControllerProvider.notifier);
     _lifecycleListener = AppLifecycleListener(
+      onResume: _enterImmersiveFullscreen,
       onPause: () => unawaited(_notifier.flushProgress()),
       onInactive: () => unawaited(_notifier.flushProgress()),
       onHide: () => unawaited(_notifier.flushProgress()),
@@ -109,6 +158,7 @@ class _PlayerPageState extends ConsumerState<PlayerPage> {
     _hudTimer?.cancel();
     _unlockTimer?.cancel();
     _lifecycleListener.dispose();
+    _exitImmersiveFullscreen();
     unawaited(_scrubThumbs.dispose());
     unawaited(_notifier.close());
     _rootFocusNode.dispose();
@@ -126,6 +176,7 @@ class _PlayerPageState extends ConsumerState<PlayerPage> {
   Future<void> _leavePlayer() async {
     if (_leaving) return;
     _leaving = true;
+    _exitImmersiveFullscreen();
     await _notifier.close();
     if (mounted) Navigator.of(context).pop();
   }
@@ -488,6 +539,9 @@ class _PlayerPageState extends ConsumerState<PlayerPage> {
       },
       child: Scaffold(
         backgroundColor: Colors.black,
+        extendBody: true,
+        extendBodyBehindAppBar: true,
+        resizeToAvoidBottomInset: false,
         body: PlayerShortcuts(
           focusNode: _desktopFocusNode,
           autofocus: !isTv,
@@ -784,6 +838,8 @@ class _PlayerPageState extends ConsumerState<PlayerPage> {
                                     ? setState(() => _tvDrawerOpen = true)
                                     : _showVlcToolsSheet(context, episodes),
                                 onToggleLock: () => notifier.toggleScreenLock(),
+                                onToggleFullscreen:
+                                    _toggleOrientationOrFullscreen,
                                 onToggleLoop: () => notifier.toggleLoopOne(),
                                 onToggleRemainingTime: () =>
                                     notifier.toggleRemainingTime(),
@@ -877,6 +933,7 @@ class PlayerControlsOverlay extends StatefulWidget {
     required this.onToggleMute,
     this.onOpenTools,
     this.onToggleLock,
+    this.onToggleFullscreen,
     this.onToggleLoop,
     this.onToggleRemainingTime,
     this.onPrevEpisode,
@@ -911,6 +968,7 @@ class PlayerControlsOverlay extends StatefulWidget {
   final VoidCallback onToggleMute;
   final VoidCallback? onOpenTools;
   final VoidCallback? onToggleLock;
+  final VoidCallback? onToggleFullscreen;
   final VoidCallback? onToggleLoop;
   final VoidCallback? onToggleRemainingTime;
   final VoidCallback? onPrevEpisode;
@@ -951,6 +1009,7 @@ class _PlayerControlsOverlayState extends State<PlayerControlsOverlay> {
   VoidCallback get onToggleMute => widget.onToggleMute;
   VoidCallback? get onOpenTools => widget.onOpenTools;
   VoidCallback? get onToggleLock => widget.onToggleLock;
+  VoidCallback? get onToggleFullscreen => widget.onToggleFullscreen;
   VoidCallback? get onToggleLoop => widget.onToggleLoop;
   VoidCallback? get onToggleRemainingTime => widget.onToggleRemainingTime;
   VoidCallback? get onPrevEpisode => widget.onPrevEpisode;
@@ -1263,6 +1322,12 @@ class _PlayerControlsOverlayState extends State<PlayerControlsOverlay> {
                               tooltip: 'Lock screen',
                               onPressed: onToggleLock,
                               icon: Icons.lock_outline,
+                            ),
+                          if (!tvMode && onToggleFullscreen != null)
+                            _glassIconButton(
+                              tooltip: 'Fullscreen',
+                              onPressed: onToggleFullscreen,
+                              icon: Icons.fullscreen,
                             ),
                           if (onOpenTools != null)
                             _glassIconButton(
