@@ -7,8 +7,10 @@ import '../../../library/domain/entities/media_title.dart';
 import '../../../library/presentation/providers/library_providers.dart';
 import '../../../playback/domain/entities/continue_watching_item.dart';
 import '../../../playback/domain/entities/history_item.dart';
+import '../../../playback/domain/entities/playback_progress.dart';
 import '../../../playback/presentation/pages/player_page.dart';
 import '../../../playback/presentation/providers/player_providers.dart';
+import '../providers/home_providers.dart';
 import '../../../watchlist/domain/entities/watchlist_entry.dart';
 import '../../../watchlist/presentation/providers/watchlist_providers.dart';
 import '../../../../core/constants/demo_titles.dart';
@@ -42,6 +44,23 @@ class HomePage extends ConsumerWidget {
     final List<HistoryItem> history =
         ref.watch(playbackHistoryProvider).value ?? <HistoryItem>[];
     final List<MediaTitle> recentlyWatched = _recentlyWatchedTitles(history);
+    final Map<int, PlaybackProgress> titleProgress =
+        ref.watch(titleProgressProvider).value ?? <int, PlaybackProgress>{};
+    final List<MediaTitle> libraryWithProgress = library.map(
+      (MediaTitle title) {
+        final PlaybackProgress? progress =
+            title.dbId == null ? null : titleProgress[title.dbId!];
+        if (progress == null) {
+          return title;
+        }
+        return title.copyWith(
+          progress: progress.fraction,
+          completed: progress.completed,
+        );
+      },
+    ).toList();
+    final List<MediaTitle> recommendations =
+        ref.watch(recommendationsProvider).value ?? <MediaTitle>[];
     final List<MediaTitle> myList = (ref.watch(watchlistProvider).value ??
             <WatchlistEntry>[])
         .map((WatchlistEntry entry) => entry.toMediaTitle())
@@ -68,7 +87,10 @@ class HomePage extends ConsumerWidget {
               ContentRow(title: 'Trending Now', titles: trending),
               const SizedBox(height: AppSpacing.xl),
               if (library.isNotEmpty) ...<Widget>[
-                ContentRow(title: 'My Library', titles: library),
+                ContentRow(
+                  title: 'My Library',
+                  titles: libraryWithProgress,
+                ),
                 const SizedBox(height: AppSpacing.xl),
               ],
               if (continueWatching.isNotEmpty) ...<Widget>[
@@ -79,6 +101,13 @@ class HomePage extends ConsumerWidget {
                 ContentRow(
                   title: 'Recently Watched',
                   titles: recentlyWatched,
+                ),
+                const SizedBox(height: AppSpacing.xl),
+              ],
+              if (history.isNotEmpty && recommendations.isNotEmpty) ...<Widget>[
+                ContentRow(
+                  title: 'Because you watched',
+                  titles: recommendations,
                 ),
                 const SizedBox(height: AppSpacing.xl),
               ],

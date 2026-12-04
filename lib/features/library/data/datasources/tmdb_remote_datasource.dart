@@ -127,8 +127,44 @@ class TmdbRemoteDataSource {
     return _list('/trending/tv/day', MediaType.tv, genres);
   }
 
-  Future<List<MediaTitle>> trendingAll() async {
-    final List<MediaTitle> movies = await trendingMovies();
+  Future<Map<String, int>> genreIdsByName(MediaType type) async {
+    final Map<int, String> names = await _genreNames(type);
+    final Map<String, int> byName = <String, int>{};
+    for (final MapEntry<int, String> entry in names.entries) {
+      byName[entry.value.toLowerCase()] = entry.key;
+    }
+    return byName;
+  }
+
+  Future<List<MediaTitle>> discoverByGenre(
+    int genreId,
+    MediaType type,
+  ) async {
+    final Map<int, String> genres = await _genreNames(type);
+    final String path =
+        type == MediaType.movie ? '/discover/movie' : '/discover/tv';
+    final Map<String, dynamic> data = await _get(
+      path,
+      query: <String, dynamic>{
+        'with_genres': genreId.toString(),
+        'sort_by': 'popularity.desc',
+        'page': 1,
+      },
+    );
+    final List<dynamic> results =
+        data['results'] as List<dynamic>? ?? <dynamic>[];
+    return results
+        .map(
+          (dynamic item) => tmdbSummaryToTitle(
+            item as Map<String, dynamic>,
+            type,
+            genres,
+          ),
+        )
+        .toList();
+  }
+
+  Future<List<MediaTitle>> trendingAll() async {    final List<MediaTitle> movies = await trendingMovies();
     final List<MediaTitle> shows = await trendingTv();
     final List<MediaTitle> combined = <MediaTitle>[];
     final int count = movies.length > shows.length ? movies.length : shows.length;

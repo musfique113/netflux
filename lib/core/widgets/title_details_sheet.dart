@@ -6,6 +6,7 @@ import '../../../features/library/data/models/tmdb_models.dart';
 import '../../../features/library/domain/entities/media_file.dart';
 import '../../../features/library/domain/entities/media_title.dart';
 import '../../../features/library/presentation/providers/library_providers.dart';
+import '../../../features/playback/domain/entities/playback_progress.dart';
 import '../../../features/playback/presentation/pages/player_page.dart';
 import '../../../features/playback/presentation/providers/player_providers.dart';
 import '../../../features/watchlist/domain/entities/watchlist_entry.dart';
@@ -149,7 +150,10 @@ class TitleDetailsSheet extends ConsumerWidget {
             if (display.mediaType == MediaType.tv &&
                 display.tmdbId != null) ...<Widget>[
               const SizedBox(height: AppSpacing.lg),
-              _TvSeasonsSection(tmdbId: display.tmdbId!),
+              _TvSeasonsSection(
+                tmdbId: display.tmdbId!,
+                dbId: title.dbId,
+              ),
             ],
             const SizedBox(height: AppSpacing.lg),
             if (title.dbId != null)
@@ -194,9 +198,10 @@ class TitleDetailsSheet extends ConsumerWidget {
 }
 
 class _TvSeasonsSection extends ConsumerStatefulWidget {
-  const _TvSeasonsSection({required this.tmdbId});
+  const _TvSeasonsSection({required this.tmdbId, required this.dbId});
 
   final int tmdbId;
+  final int? dbId;
 
   @override
   ConsumerState<_TvSeasonsSection> createState() => _TvSeasonsSectionState();
@@ -247,7 +252,11 @@ class _TvSeasonsSectionState extends ConsumerState<_TvSeasonsSection> {
               ),
             ),
             const SizedBox(height: AppSpacing.sm),
-            _EpisodeList(tmdbId: widget.tmdbId, season: selected),
+            _EpisodeList(
+              tmdbId: widget.tmdbId,
+              season: selected,
+              dbId: widget.dbId,
+            ),
           ],
         );
       },
@@ -270,16 +279,26 @@ class _TvSeasonsSectionState extends ConsumerState<_TvSeasonsSection> {
 }
 
 class _EpisodeList extends ConsumerWidget {
-  const _EpisodeList({required this.tmdbId, required this.season});
+  const _EpisodeList({
+    required this.tmdbId,
+    required this.season,
+    required this.dbId,
+  });
 
   final int tmdbId;
   final int season;
+  final int? dbId;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final AsyncValue<List<TmdbEpisode>> episodesAsync = ref.watch(
       seasonEpisodesProvider((tmdbId: tmdbId, season: season)),
     );
+    final Map<int, PlaybackProgress> progressByFile =
+        ref.watch(allProgressProvider).value ?? <int, PlaybackProgress>{};
+    final List<MediaFile> files = dbId == null
+        ? <MediaFile>[]
+        : ref.watch(filesForTitleProvider(dbId!)).value ?? <MediaFile>[];
     return episodesAsync.when(
       data: (List<TmdbEpisode> episodes) {
         if (episodes.isEmpty) {
@@ -291,31 +310,21 @@ class _EpisodeList extends ConsumerWidget {
         return Column(
           children: episodes
               .map(
-                (TmdbEpisode episode) => ListTile(
-                  contentPadding: EdgeInsets.zero,
-                  dense: true,
-                  leading: CircleAvatar(
-                    backgroundColor: AppColors.card,
-                    child: Text(
-                      '${episode.episodeNumber}',
-                      style: AppTextStyles.body,
-                    ),
-                  ),
-                  title: Text(
-                    episode.name.isEmpty
-                        ? 'Episode ${episode.episodeNumber}'
-                        : episode.name,
-                    style: AppTextStyles.body,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                  subtitle: episode.runtimeMinutes == null
+                (TmdbEpisode episode) {
+                  final MediaFile? file = files.where(
+                    (MediaFile f) =>
+                        f.season == season &&
+                        f.episode == episode.episodeNumber,
+                  ).firstOrNull;
+                  final PlaybackProgress? progress = file?.id == null
                       ? null
-                      : Text(
-                          '${episode.runtimeMinutes}m',
-                          style: AppTextStyles.caption,
-                        ),
-                ),
+                      : progressByFile[file!.id!];
+                  return _EpisodeTile(
+                    episode: episode,
+                    hasFile: file != null,
+                    progress: progress,
+                  );
+                },
               )
               .toList(),
         );
@@ -336,6 +345,76 @@ class _EpisodeList extends ConsumerWidget {
       error: (_, _) => const Text(
         'Episodes could not be loaded.',
         style: AppTextStyles.bodySecondary,
+      ),
+    );
+  }
+}
+
+class _EpisodeTile extends StatelessWidget {
+  const _EpisodeTile({
+    required this.episode,
+    required this.hasFile,
+    required this.progress,
+  });
+
+  final TmdbEpisode episode;
+  final bool hasFile;
+  final PlaybackProgress? progress;
+
+  @override
+  Widget build(BuildContext context) {
+    final bool done = progress?.completed ?? false;
+    final String stateLabel = !hasFile
+        ? ''
+        : progress == null
+            ? 'Not watched'
+            : done
+                ? 'Watched'
+                : 'In progress';
+    return ListTile(
+      contentPadding: EdgeInsets.zero,
+      dense: true,
+      leading: CircleAvatar(
+        backgroundColor: done ? AppColors.accent : AppColors.card,
+        child: done
+            ? const Icon(Icons.check, size: 16, color: Colors.white)
+            : Text(
+                '${episode.episodeNumber}',
+                style: AppTextStyles.body,
+              ),
+      ),
+      title: Text(
+        episode.name.isEmpty
+            ? 'Episode ${episode.episodeNumber}'
+            : episode.name,
+        style: AppTextStyles.body,
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+      ),
+      subtitle: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          if (episode.runtimeMinutes != null || stateLabel.isNotEmpty)
+            Text(
+              <String>[
+                if (episode.runtimeMinutes != null)
+                  '${episode.runtimeMinutes}m',
+                if (stateLabel.isNotEmpty) stateLabel,
+              ].join(' · '),
+              style: AppTextStyles.caption,
+            ),
+          if (progress != null) ...<Widget>[
+            const SizedBox(height: 4),
+            LinearProgressIndicator(
+              value: progress!.fraction,
+              minHeight: 3,
+              backgroundColor: AppColors.progressTrack,
+              valueColor: const AlwaysStoppedAnimation<Color>(
+                AppColors.progressValue,
+              ),
+            ),
+          ],
+        ],
       ),
     );
   }

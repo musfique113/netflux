@@ -89,6 +89,32 @@ final FutureProvider<Map<int, PlaybackProgress>> allProgressProvider =
   return getAllProgress();
 });
 
+final FutureProvider<Map<int, PlaybackProgress>> titleProgressProvider =
+    FutureProvider<Map<int, PlaybackProgress>>((Ref ref) async {
+  final Map<int, PlaybackProgress> byFile =
+      await ref.watch(allProgressProvider.future);
+  final List<MediaFile> files =
+      await ref.watch(libraryRepositoryProvider).getMediaFiles();
+  final Map<int, PlaybackProgress> byTitle = <int, PlaybackProgress>{};
+  for (final MediaFile file in files) {
+    final int? titleId = file.titleId;
+    final int? fileId = file.id;
+    if (titleId == null || fileId == null) {
+      continue;
+    }
+    final PlaybackProgress? progress = byFile[fileId];
+    if (progress == null) {
+      continue;
+    }
+    final PlaybackProgress? existing = byTitle[titleId];
+    if (existing == null ||
+        progress.updatedAt.isAfter(existing.updatedAt)) {
+      byTitle[titleId] = progress;
+    }
+  }
+  return byTitle;
+});
+
 final FutureProvider<List<ContinueWatchingItem>> continueWatchingProvider =
     FutureProvider<List<ContinueWatchingItem>>((Ref ref) async {
   final GetContinueWatching getContinueWatching =

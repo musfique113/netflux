@@ -71,6 +71,16 @@ class PosterCard extends StatelessWidget {
                         overflow: TextOverflow.ellipsis,
                       ),
                     ),
+                    if (title.completed)
+                      const Positioned(
+                        top: AppSpacing.sm,
+                        right: AppSpacing.sm,
+                        child: Icon(
+                          Icons.check_circle,
+                          size: 20,
+                          color: AppColors.accent,
+                        ),
+                      ),
                     if (title.progress != null)
                       Positioned(
                         left: 0,
