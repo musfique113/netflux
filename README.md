@@ -28,7 +28,11 @@ arrive in later milestones.
   focus traversal through the shell and rows, and TV player key handling.
 - M5 — Sync: Firebase Auth + Firestore (done — code-complete, config-gated:
   see "Enable sync" below)
-- M6 — Desktop and iOS polish
+- M6 — Desktop and iOS polish (done): keyboard shortcuts, desktop-adaptive
+  layouts with a nav rail and capped content width, hover/focus states on
+  poster cards, and a cross-platform hygiene audit. iOS/macOS/Windows
+  builds were not run in this sandbox (no Mac/Windows machine, no Linux
+  toolchain) — see "Desktop" below.
 
 ## Tech stack
 
@@ -163,6 +167,48 @@ Changes made offline are queued in a local `pending_sync_ops` table
 and uploaded when the network returns, so no local write is lost.
 Without the dart-defines in step 5 the account screen shows
 "Sync is off" and the app stays local-only.
+
+## Desktop and keyboard shortcuts (M6)
+
+Desktop (Windows/macOS/Linux) and iOS share the same codebase. Wide
+screens (≥840px) get a left nav rail instead of the bottom bar, content
+capped at 1024px (1280px at ≥1200px), more poster columns (6 at ≥840px,
+8 at ≥1200px), larger posters and a taller hero. Poster cards show a
+brightness + accent-border hover state, and keyboard focus is visible
+(white outline on cards, accent focus color on buttons), so Tab
+navigation works. The phone and TV layouts are unchanged.
+
+Keyboard shortcuts (player, desktop and phone with a hardware
+keyboard; none of them fire while typing in a text field):
+
+| Key | Action |
+| --- | --- |
+| Space or K | Play / pause |
+| J / L | Seek ∓10s |
+| ← / → | Seek ∓5s |
+| ↑ / ↓ | Volume up / down |
+| M | Mute / unmute |
+| F | Fullscreen (desktop, via `window_manager`) |
+| , / . or [ / ] | Slower / faster playback |
+| Esc | Exit fullscreen, otherwise close the player |
+| Ctrl+K (Cmd+K on macOS) or / | Go to Search and focus the field |
+
+Volume is persisted with the other playback preferences and syncs with
+them when sync is on.
+
+Platform notes, all verified by code audit (not by running the builds
+here): `dart:io` file access and `file_picker` work on iOS, macOS,
+Windows, and Linux as well as Android; the TV `MethodChannel` has a
+2-second timeout and never blocks startup on other platforms; PiP is
+guarded to Android; the Firebase plugins are inert while sync is off
+(`Firebase.initializeApp` only runs with the M5 dart-defines). What was
+not verified here: the iOS, macOS, and Windows builds need the user's
+machines, and `flutter build linux` needs a Linux toolchain (clang++,
+ninja, GTK dev libraries) that this sandbox does not have — the build
+fails at CMake configuration for that reason, not because of the app
+code. Fullscreen uses `window_manager` 0.5.0 (MethodChannel-based);
+0.7.x was tried first and removed because its native build hook needs
+GTK dev libraries, which broke `flutter test` in this sandbox.
 
 ## Build
 
