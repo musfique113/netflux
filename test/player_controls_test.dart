@@ -60,6 +60,7 @@ Future<void> _pumpOverlay(
           onSetSubtitleTrack: onSetSubtitleTrack ?? (_) {},
           onSetFit: () {},
           onEnterPip: () {},
+          onToggleMute: () {},
           onOpenSubtitleStyle: () {},
         ),
       ),

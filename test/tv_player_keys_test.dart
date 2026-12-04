@@ -178,6 +178,7 @@ void main() {
               onSetSubtitleTrack: onSetSubtitleTrack ?? (_) {},
               onSetFit: () {},
               onEnterPip: () {},
+              onToggleMute: () {},
               onOpenSubtitleStyle: () {},
             ),
           ),

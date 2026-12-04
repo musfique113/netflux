@@ -8,6 +8,7 @@ import '../../../library/domain/entities/media_file.dart';
 import '../../../library/domain/entities/media_title.dart';
 import '../../../library/presentation/providers/library_providers.dart';
 import '../../../sync/presentation/providers/sync_providers.dart';
+import '../../../../core/device/desktop_window.dart';
 import '../../domain/entities/continue_watching_item.dart';
 import '../../domain/entities/history_item.dart';
 import '../../domain/entities/playback_progress.dart';
@@ -18,125 +19,126 @@ import '../../domain/usecases/get_continue_watching.dart';
 import '../../domain/usecases/get_playback_history.dart';
 import '../../domain/usecases/get_playback_progress.dart';
 import '../../domain/usecases/save_playback_progress.dart';
+import '../../domain/utils/playback_rates.dart';
 import '../../data/repositories/playback_repository_impl.dart';
 import '../../data/services/media_kit_player_service.dart';
 import '../../data/services/playback_preferences_store.dart';
 import '../../domain/repositories/playback_repository.dart';
 
 final Provider<PlaybackPreferencesStore> playbackPreferencesStoreProvider =
-    Provider<PlaybackPreferencesStore>(
-  (Ref ref) => PlaybackPreferencesStore(),
-);
+    Provider<PlaybackPreferencesStore>((Ref ref) => PlaybackPreferencesStore());
 
 final Provider<PlaybackRepository> playbackRepositoryProvider =
     Provider<PlaybackRepository>(
-  (Ref ref) => PlaybackRepositoryImpl(ref.watch(libraryDatabaseProvider)),
-);
-
-final Provider<PlayerService> playerServiceProvider =
-    Provider<PlayerService>(
-  (Ref ref) {
-    final MediaKitPlayerService service = MediaKitPlayerService(
-      ref.watch(playbackPreferencesStoreProvider),
+      (Ref ref) => PlaybackRepositoryImpl(ref.watch(libraryDatabaseProvider)),
     );
-    ref.onDispose(() {
-      unawaited(service.dispose());
-    });
-    return service;
-  },
-);
+
+final Provider<PlayerService> playerServiceProvider = Provider<PlayerService>((
+  Ref ref,
+) {
+  final MediaKitPlayerService service = MediaKitPlayerService(
+    ref.watch(playbackPreferencesStoreProvider),
+  );
+  ref.onDispose(() {
+    unawaited(service.dispose());
+  });
+  return service;
+});
 
 final Provider<SavePlaybackProgress> savePlaybackProgressProvider =
     Provider<SavePlaybackProgress>(
-  (Ref ref) => SavePlaybackProgress(ref.watch(playbackRepositoryProvider)),
-);
+      (Ref ref) => SavePlaybackProgress(ref.watch(playbackRepositoryProvider)),
+    );
 
 final Provider<GetPlaybackProgress> getPlaybackProgressProvider =
     Provider<GetPlaybackProgress>(
-  (Ref ref) => GetPlaybackProgress(ref.watch(playbackRepositoryProvider)),
-);
+      (Ref ref) => GetPlaybackProgress(ref.watch(playbackRepositoryProvider)),
+    );
 
 final Provider<GetContinueWatching> getContinueWatchingProvider =
     Provider<GetContinueWatching>(
-  (Ref ref) => GetContinueWatching(
-    ref.watch(playbackRepositoryProvider),
-    ref.watch(libraryRepositoryProvider),
-  ),
-);
+      (Ref ref) => GetContinueWatching(
+        ref.watch(playbackRepositoryProvider),
+        ref.watch(libraryRepositoryProvider),
+      ),
+    );
 
 final Provider<GetPlaybackHistory> getPlaybackHistoryProvider =
     Provider<GetPlaybackHistory>(
-  (Ref ref) => GetPlaybackHistory(
-    ref.watch(playbackRepositoryProvider),
-    ref.watch(libraryRepositoryProvider),
-  ),
-);
+      (Ref ref) => GetPlaybackHistory(
+        ref.watch(playbackRepositoryProvider),
+        ref.watch(libraryRepositoryProvider),
+      ),
+    );
 
 final Provider<GetAllProgress> getAllProgressProvider =
     Provider<GetAllProgress>(
-  (Ref ref) => GetAllProgress(ref.watch(playbackRepositoryProvider)),
-);
+      (Ref ref) => GetAllProgress(ref.watch(playbackRepositoryProvider)),
+    );
 
 final FutureProvider<List<HistoryItem>> playbackHistoryProvider =
     FutureProvider<List<HistoryItem>>((Ref ref) async {
-  ref.watch(syncVersionProvider);
-  final GetPlaybackHistory getHistory =
-      ref.watch(getPlaybackHistoryProvider);
-  return getHistory();
-});
+      ref.watch(syncVersionProvider);
+      final GetPlaybackHistory getHistory = ref.watch(
+        getPlaybackHistoryProvider,
+      );
+      return getHistory();
+    });
 
 final FutureProvider<Map<int, PlaybackProgress>> allProgressProvider =
     FutureProvider<Map<int, PlaybackProgress>>((Ref ref) async {
-  ref.watch(syncVersionProvider);
-  final GetAllProgress getAllProgress = ref.watch(getAllProgressProvider);
-  return getAllProgress();
-});
+      ref.watch(syncVersionProvider);
+      final GetAllProgress getAllProgress = ref.watch(getAllProgressProvider);
+      return getAllProgress();
+    });
 
 final FutureProvider<Map<int, PlaybackProgress>> titleProgressProvider =
     FutureProvider<Map<int, PlaybackProgress>>((Ref ref) async {
-  ref.watch(syncVersionProvider);
-  final Map<int, PlaybackProgress> byFile =
-      await ref.watch(allProgressProvider.future);
-  final List<MediaFile> files =
-      await ref.watch(libraryRepositoryProvider).getMediaFiles();
-  final Map<int, PlaybackProgress> byTitle = <int, PlaybackProgress>{};
-  for (final MediaFile file in files) {
-    final int? titleId = file.titleId;
-    final int? fileId = file.id;
-    if (titleId == null || fileId == null) {
-      continue;
-    }
-    final PlaybackProgress? progress = byFile[fileId];
-    if (progress == null) {
-      continue;
-    }
-    final PlaybackProgress? existing = byTitle[titleId];
-    if (existing == null ||
-        progress.updatedAt.isAfter(existing.updatedAt)) {
-      byTitle[titleId] = progress;
-    }
-  }
-  return byTitle;
-});
+      ref.watch(syncVersionProvider);
+      final Map<int, PlaybackProgress> byFile = await ref.watch(
+        allProgressProvider.future,
+      );
+      final List<MediaFile> files = await ref
+          .watch(libraryRepositoryProvider)
+          .getMediaFiles();
+      final Map<int, PlaybackProgress> byTitle = <int, PlaybackProgress>{};
+      for (final MediaFile file in files) {
+        final int? titleId = file.titleId;
+        final int? fileId = file.id;
+        if (titleId == null || fileId == null) {
+          continue;
+        }
+        final PlaybackProgress? progress = byFile[fileId];
+        if (progress == null) {
+          continue;
+        }
+        final PlaybackProgress? existing = byTitle[titleId];
+        if (existing == null ||
+            progress.updatedAt.isAfter(existing.updatedAt)) {
+          byTitle[titleId] = progress;
+        }
+      }
+      return byTitle;
+    });
 
 final FutureProvider<List<ContinueWatchingItem>> continueWatchingProvider =
     FutureProvider<List<ContinueWatchingItem>>((Ref ref) async {
-  ref.watch(syncVersionProvider);
-  final GetContinueWatching getContinueWatching =
-      ref.watch(getContinueWatchingProvider);
-  return getContinueWatching();
-});
+      ref.watch(syncVersionProvider);
+      final GetContinueWatching getContinueWatching = ref.watch(
+        getContinueWatchingProvider,
+      );
+      return getContinueWatching();
+    });
 
-final filesForTitleProvider =
-    FutureProvider.family<List<MediaFile>, int>(
-  (Ref ref, int titleId) async {
-    final List<MediaFile> files =
-        await ref.watch(libraryRepositoryProvider).getMediaFiles();
-    return files
-        .where((MediaFile file) => file.titleId == titleId)
-        .toList();
-  },
-);
+final filesForTitleProvider = FutureProvider.family<List<MediaFile>, int>((
+  Ref ref,
+  int titleId,
+) async {
+  final List<MediaFile> files = await ref
+      .watch(libraryRepositoryProvider)
+      .getMediaFiles();
+  return files.where((MediaFile file) => file.titleId == titleId).toList();
+});
 
 enum PlayerStatus { idle, loading, ready, error }
 
@@ -207,12 +209,12 @@ class PlayerNotifier extends Notifier<PlayerUiState> {
       status: PlayerStatus.loading,
       controlsVisible: true,
     );
-    final PlaybackProgress? saved =
-        await ref.read(getPlaybackProgressProvider)(file.id ?? -1);
-    final Duration startAt =
-        saved != null && saved.resumable && file.id != null
-            ? Duration(milliseconds: saved.positionMs)
-            : Duration.zero;
+    final PlaybackProgress? saved = await ref.read(getPlaybackProgressProvider)(
+      file.id ?? -1,
+    );
+    final Duration startAt = saved != null && saved.resumable && file.id != null
+        ? Duration(milliseconds: saved.positionMs)
+        : Duration.zero;
     _stateSubscription = _service.stateStream.listen((PlaybackState next) {
       state = state.copyWith(playback: next);
     });
@@ -271,8 +273,9 @@ class PlayerNotifier extends Notifier<PlayerUiState> {
   }
 
   Future<void> _enqueuePreferences() async {
-    final PlaybackPreferences prefs =
-        await ref.read(playbackPreferencesStoreProvider).load();
+    final PlaybackPreferences prefs = await ref
+        .read(playbackPreferencesStoreProvider)
+        .load();
     unawaited(ref.read(syncEngineProvider).enqueuePreferences(prefs));
   }
 
@@ -326,6 +329,34 @@ class PlayerNotifier extends Notifier<PlayerUiState> {
   Future<void> setRate(double rate) async {
     await _service.setRate(rate);
     unawaited(_enqueuePreferences());
+  }
+
+  Future<void> cycleRate({required bool faster}) async {
+    final double next = nextPlaybackRate(state.playback.rate, faster: faster);
+    await setRate(next);
+  }
+
+  Future<void> setVolume(double volume) async {
+    await _service.setVolume(volume);
+    unawaited(_enqueuePreferences());
+  }
+
+  Future<void> adjustVolumeBy(double delta) async {
+    await _service.adjustVolumeBy(delta);
+    showControls();
+    unawaited(_enqueuePreferences());
+  }
+
+  Future<void> toggleMute() async {
+    await _service.toggleMute();
+    showControls();
+    unawaited(_enqueuePreferences());
+  }
+
+  Future<bool> toggleFullscreen() async {
+    final bool nowFullscreen = await DesktopWindow.toggleFullscreen();
+    showControls();
+    return nowFullscreen;
   }
 
   Future<void> setAudioTrack(String trackId) async {

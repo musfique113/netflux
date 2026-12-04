@@ -4,6 +4,8 @@ import 'package:material_ui/material_ui.dart';
 import '../../../library/data/models/demo_title_mapper.dart';
 import '../../../library/domain/entities/media_title.dart';
 import '../../../library/presentation/providers/library_providers.dart';
+import '../../../../core/layout/app_breakpoints.dart';
+import '../../../../core/providers/shell_providers.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/theme/app_text_styles.dart';
@@ -23,21 +25,21 @@ final NotifierProvider<SearchQueryNotifier, String> searchQueryProvider =
 
 final FutureProvider<List<MediaTitle>> tmdbSearchProvider =
     FutureProvider<List<MediaTitle>>((Ref ref) async {
-  final String query = ref.watch(searchQueryProvider).trim();
-  if (query.isEmpty) {
-    return <MediaTitle>[];
-  }
-  final tmdb = ref.watch(tmdbDataSourceProvider);
-  if (!tmdb.hasKey) {
-    return <MediaTitle>[];
-  }
-  await Future<void>.delayed(const Duration(milliseconds: 400));
-  try {
-    return await tmdb.search(query);
-  } catch (_) {
-    return <MediaTitle>[];
-  }
-});
+      final String query = ref.watch(searchQueryProvider).trim();
+      if (query.isEmpty) {
+        return <MediaTitle>[];
+      }
+      final tmdb = ref.watch(tmdbDataSourceProvider);
+      if (!tmdb.hasKey) {
+        return <MediaTitle>[];
+      }
+      await Future<void>.delayed(const Duration(milliseconds: 400));
+      try {
+        return await tmdb.search(query);
+      } catch (_) {
+        return <MediaTitle>[];
+      }
+    });
 
 class SearchPage extends ConsumerWidget {
   const SearchPage({super.key});
@@ -46,12 +48,13 @@ class SearchPage extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final String query = ref.watch(searchQueryProvider).trim();
     final String lowerQuery = query.toLowerCase();
-    final AsyncValue<List<MediaTitle>> tmdbAsync =
-        ref.watch(tmdbSearchProvider);
-    final AsyncValue<List<MediaTitle>> libraryAsync =
-        ref.watch(libraryTitlesProvider);
-    final List<MediaTitle> library =
-        libraryAsync.value ?? <MediaTitle>[];
+    final AsyncValue<List<MediaTitle>> tmdbAsync = ref.watch(
+      tmdbSearchProvider,
+    );
+    final AsyncValue<List<MediaTitle>> libraryAsync = ref.watch(
+      libraryTitlesProvider,
+    );
+    final List<MediaTitle> library = libraryAsync.value ?? <MediaTitle>[];
     final List<MediaTitle> localPool = <MediaTitle>[
       ...demoTitlesAsMedia(),
       ...library,
@@ -68,8 +71,9 @@ class SearchPage extends ConsumerWidget {
                 title.genre.toLowerCase().contains(lowerQuery),
           )
           .toList();
-      final Set<int?> tmdbIds =
-          tmdbResults.map((MediaTitle t) => t.tmdbId).toSet();
+      final Set<int?> tmdbIds = tmdbResults
+          .map((MediaTitle t) => t.tmdbId)
+          .toSet();
       final List<MediaTitle> dedupedLocal = localMatches
           .where(
             (MediaTitle title) =>
@@ -78,81 +82,107 @@ class SearchPage extends ConsumerWidget {
           .toList();
       results = <MediaTitle>[...tmdbResults, ...dedupedLocal];
     }
-    final bool searching =
-        query.isNotEmpty && tmdbAsync.isLoading;
+    final bool searching = query.isNotEmpty && tmdbAsync.isLoading;
+    final FocusNode searchFocus = ref.watch(searchFieldFocusProvider);
+    final AppBreakpoint breakpoint = breakpointForWidth(
+      MediaQuery.sizeOf(context).width,
+    );
+    final double maxWidth = maxContentWidthFor(breakpoint);
     return Scaffold(
       appBar: AppBar(title: const Text('Search')),
-      body: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: <Widget>[
-          Padding(
-            padding: const EdgeInsets.all(AppSpacing.lg),
-            child: TextField(
-              onChanged: (String value) {
-                ref.read(searchQueryProvider.notifier).setQuery(value);
-              },
-              decoration: const InputDecoration(
-                hintText: 'Search movies and TV shows',
-                prefixIcon: Icon(Icons.search, color: Color(0xFFB3B3B3)),
-              ),
-            ),
+      body: Center(
+        child: ConstrainedBox(
+          constraints: BoxConstraints(
+            maxWidth: maxWidth.isFinite ? maxWidth : double.infinity,
           ),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
-            child: Text(
-              query.isEmpty
-                  ? 'Browse all titles'
-                  : '${results.length} result${results.length == 1 ? '' : 's'}',
-              style: AppTextStyles.headline,
-            ),
-          ),
-          if (searching)
-            const Padding(
-              padding: EdgeInsets.only(
-                left: AppSpacing.lg,
-                right: AppSpacing.lg,
-                top: AppSpacing.md,
-              ),
-              child: LinearProgressIndicator(
-                backgroundColor: AppColors.progressTrack,
-                valueColor: AlwaysStoppedAnimation<Color>(
-                  AppColors.progressValue,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: <Widget>[
+              Padding(
+                padding: const EdgeInsets.all(AppSpacing.lg),
+                child: TextField(
+                  focusNode: searchFocus,
+                  onChanged: (String value) {
+                    ref.read(searchQueryProvider.notifier).setQuery(value);
+                  },
+                  decoration: const InputDecoration(
+                    hintText: 'Search movies and TV shows',
+                    prefixIcon: Icon(Icons.search, color: Color(0xFFB3B3B3)),
+                  ),
                 ),
               ),
-            ),
-          const SizedBox(height: AppSpacing.md),
-          Expanded(
-            child: results.isEmpty
-                ? Center(
-                    child: Padding(
-                      padding: const EdgeInsets.all(AppSpacing.xl),
-                      child: Text(
-                        query.isEmpty
-                            ? 'No titles in your library yet.'
-                            : "No results for '$query'. Try another title or genre.",
-                        style: AppTextStyles.bodySecondary,
-                        textAlign: TextAlign.center,
-                      ),
-                    ),
-                  )
-                : GridView.builder(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: AppSpacing.lg,
-                    ),
-                    gridDelegate:
-                        const SliverGridDelegateWithFixedCrossAxisCount(
-                      crossAxisCount: 3,
-                      mainAxisSpacing: AppSpacing.md,
-                      crossAxisSpacing: AppSpacing.md,
-                      childAspectRatio: 0.62,
-                    ),
-                    itemCount: results.length,
-                    itemBuilder: (BuildContext context, int index) {
-                      return PosterCard(title: results[index]);
-                    },
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
+                child: Text(
+                  query.isEmpty
+                      ? 'Browse all titles'
+                      : '${results.length} result${results.length == 1 ? '' : 's'}',
+                  style: AppTextStyles.headline,
+                ),
+              ),
+              if (searching)
+                const Padding(
+                  padding: EdgeInsets.only(
+                    left: AppSpacing.lg,
+                    right: AppSpacing.lg,
+                    top: AppSpacing.md,
                   ),
+                  child: LinearProgressIndicator(
+                    backgroundColor: AppColors.progressTrack,
+                    valueColor: AlwaysStoppedAnimation<Color>(
+                      AppColors.progressValue,
+                    ),
+                  ),
+                ),
+              const SizedBox(height: AppSpacing.md),
+              Expanded(
+                child: results.isEmpty
+                    ? Center(
+                        child: Padding(
+                          padding: const EdgeInsets.all(AppSpacing.xl),
+                          child: Text(
+                            query.isEmpty
+                                ? 'No titles in your library yet.'
+                                : "No results for '$query'. Try another title or genre.",
+                            style: AppTextStyles.bodySecondary,
+                            textAlign: TextAlign.center,
+                          ),
+                        ),
+                      )
+                    : LayoutBuilder(
+                        builder:
+                            (BuildContext context, BoxConstraints constraints) {
+                              final int columns = posterColumnsFor(breakpoint);
+                              final double cellWidth =
+                                  (constraints.maxWidth -
+                                      AppSpacing.lg * 2 -
+                                      (columns - 1) * AppSpacing.md) /
+                                  columns;
+                              return GridView.builder(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: AppSpacing.lg,
+                                ),
+                                gridDelegate:
+                                    SliverGridDelegateWithFixedCrossAxisCount(
+                                      crossAxisCount: columns,
+                                      mainAxisSpacing: AppSpacing.md,
+                                      crossAxisSpacing: AppSpacing.md,
+                                      mainAxisExtent:
+                                          cellWidth /
+                                              AppSpacing.posterAspectRatio +
+                                          52,
+                                    ),
+                                itemCount: results.length,
+                                itemBuilder: (BuildContext context, int index) {
+                                  return PosterCard(title: results[index]);
+                                },
+                              );
+                            },
+                      ),
+              ),
+            ],
           ),
-        ],
+        ),
       ),
     );
   }

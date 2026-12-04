@@ -40,6 +40,7 @@ class MediaKitPlayerService implements PlayerService {
   String? _externalSubtitlePath;
   bool _trackPrefsApplied = false;
   bool _prefsLoaded = false;
+  double _preMuteVolume = 1.0;
 
   @override
   VideoController get videoController => _videoController;
@@ -73,6 +74,7 @@ class MediaKitPlayerService implements PlayerService {
     SubtitleStyle? subtitleStyle,
     VideoFit? fit,
     bool? completed,
+    double? volume,
   }) {
     _current = _current.copyWith(
       position: position,
@@ -88,6 +90,7 @@ class MediaKitPlayerService implements PlayerService {
       subtitleStyle: subtitleStyle,
       fit: fit,
       completed: completed,
+      volume: volume,
     );
     _emit();
   }
@@ -129,6 +132,11 @@ class MediaKitPlayerService implements PlayerService {
       }),
     );
     _subscriptions.add(
+      _player.stream.volume.listen((double value) {
+        _update(volume: (value / 100).clamp(0, 1).toDouble());
+      }),
+    );
+    _subscriptions.add(
       _player.stream.completed.listen((bool value) {
         _update(completed: value);
       }),
@@ -136,8 +144,7 @@ class MediaKitPlayerService implements PlayerService {
     _subscriptions.add(
       _player.stream.tracks.listen((Tracks tracks) {
         final List<TrackInfo> audio = tracks.audio
-            .where((AudioTrack track) =>
-                track.id != 'auto' && track.id != 'no')
+            .where((AudioTrack track) => track.id != 'auto' && track.id != 'no')
             .map(
               (AudioTrack track) => TrackInfo(
                 id: track.id,
@@ -148,8 +155,9 @@ class MediaKitPlayerService implements PlayerService {
             )
             .toList();
         final List<TrackInfo> subtitles = tracks.subtitle
-            .where((SubtitleTrack track) =>
-                track.id != 'auto' && track.id != 'no')
+            .where(
+              (SubtitleTrack track) => track.id != 'auto' && track.id != 'no',
+            )
             .map(
               (SubtitleTrack track) => TrackInfo(
                 id: track.id,
@@ -203,8 +211,7 @@ class MediaKitPlayerService implements PlayerService {
     final String? subtitlePref = prefs.subtitleLanguage;
     if (subtitlePref == 'off') {
       await setSubtitleTrack('off');
-    } else if (subtitlePref == 'external' &&
-        _externalSubtitlePath != null) {
+    } else if (subtitlePref == 'external' && _externalSubtitlePath != null) {
       await setSubtitleTrack('external:$_externalSubtitlePath');
     } else if (subtitlePref != null) {
       final String wanted = subtitlePref.toLowerCase();
@@ -247,10 +254,12 @@ class MediaKitPlayerService implements PlayerService {
       rate: _preferences.rate,
       subtitleStyle: _preferences.subtitleStyle,
       fit: _preferences.fit,
+      volume: _preferences.volume,
     );
     _emit();
     await _player.open(Media(Uri.file(file.filePath).toString()));
     await _player.setRate(_preferences.rate);
+    await _player.setVolume(_preferences.volume * 100);
   }
 
   @override
@@ -264,9 +273,7 @@ class MediaKitPlayerService implements PlayerService {
 
   @override
   Future<void> seek(Duration position) async {
-    final Duration target = position < Duration.zero
-        ? Duration.zero
-        : position;
+    final Duration target = position < Duration.zero ? Duration.zero : position;
     await _player.seek(target);
   }
 
@@ -285,14 +292,37 @@ class MediaKitPlayerService implements PlayerService {
   }
 
   @override
+  Future<void> setVolume(double volume) async {
+    final double clamped = volume.clamp(0, 1).toDouble();
+    _preferences = _preferences.copyWith(volume: clamped);
+    await _player.setVolume(clamped * 100);
+    _update(volume: clamped);
+    await _savePreferences();
+  }
+
+  @override
+  Future<void> adjustVolumeBy(double delta) async {
+    await setVolume(_current.volume + delta);
+  }
+
+  @override
+  Future<void> toggleMute() async {
+    if (_current.volume > 0) {
+      _preMuteVolume = _current.volume;
+      await setVolume(0);
+    } else {
+      await setVolume(_preMuteVolume);
+    }
+  }
+
+  @override
   Future<void> setAudioTrack(String trackId) async {
     await _player.setAudioTrack(AudioTrack(trackId, null, null));
     final TrackInfo? selected = _current.audioTracks
         .where((TrackInfo track) => track.id == trackId)
         .firstOrNull;
     if (selected?.language != null) {
-      _preferences =
-          _preferences.copyWith(audioLanguage: selected!.language);
+      _preferences = _preferences.copyWith(audioLanguage: selected!.language);
       await _savePreferences();
     }
     _update(selectedAudioId: trackId);
@@ -310,10 +340,7 @@ class MediaKitPlayerService implements PlayerService {
     if (trackId.startsWith('external:')) {
       final String path = trackId.substring('external:'.length);
       await _player.setSubtitleTrack(
-        SubtitleTrack.uri(
-          Uri.file(path).toString(),
-          title: p.basename(path),
-        ),
+        SubtitleTrack.uri(Uri.file(path).toString(), title: p.basename(path)),
       );
       _preferences = _preferences.copyWith(subtitleLanguage: 'external');
       await _savePreferences();
@@ -325,8 +352,9 @@ class MediaKitPlayerService implements PlayerService {
         .where((TrackInfo track) => track.id == trackId)
         .firstOrNull;
     if (selected?.language != null) {
-      _preferences =
-          _preferences.copyWith(subtitleLanguage: selected!.language);
+      _preferences = _preferences.copyWith(
+        subtitleLanguage: selected!.language,
+      );
       await _savePreferences();
     }
     _update(selectedSubtitleId: trackId);
@@ -356,6 +384,7 @@ class MediaKitPlayerService implements PlayerService {
       rate: _preferences.rate,
       subtitleStyle: _preferences.subtitleStyle,
       fit: _preferences.fit,
+      volume: _preferences.volume,
     );
     _emit();
   }

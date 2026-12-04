@@ -27,6 +27,12 @@ abstract class PlayerService {
 
   Future<void> setRate(double rate);
 
+  Future<void> setVolume(double volume);
+
+  Future<void> adjustVolumeBy(double delta);
+
+  Future<void> toggleMute();
+
   Future<void> setAudioTrack(String trackId);
 
   Future<void> setSubtitleTrack(String trackId);

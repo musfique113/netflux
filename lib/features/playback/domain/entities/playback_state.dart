@@ -16,6 +16,7 @@ class PlaybackState {
     this.subtitleStyle = SubtitleStyle.defaults,
     this.fit = VideoFit.contain,
     this.completed = false,
+    this.volume = 1.0,
   });
 
   static const PlaybackState initial = PlaybackState();
@@ -33,6 +34,7 @@ class PlaybackState {
   final SubtitleStyle subtitleStyle;
   final VideoFit fit;
   final bool completed;
+  final double volume;
 
   double get progress =>
       PlaybackMath.fraction(position.inMilliseconds, duration.inMilliseconds);
@@ -51,6 +53,7 @@ class PlaybackState {
     SubtitleStyle? subtitleStyle,
     VideoFit? fit,
     bool? completed,
+    double? volume,
   }) {
     return PlaybackState(
       position: position ?? this.position,
@@ -62,11 +65,11 @@ class PlaybackState {
       audioTracks: audioTracks ?? this.audioTracks,
       subtitleTracks: subtitleTracks ?? this.subtitleTracks,
       selectedAudioId: selectedAudioId ?? this.selectedAudioId,
-      selectedSubtitleId:
-          selectedSubtitleId ?? this.selectedSubtitleId,
+      selectedSubtitleId: selectedSubtitleId ?? this.selectedSubtitleId,
       subtitleStyle: subtitleStyle ?? this.subtitleStyle,
       fit: fit ?? this.fit,
       completed: completed ?? this.completed,
+      volume: volume ?? this.volume,
     );
   }
 }

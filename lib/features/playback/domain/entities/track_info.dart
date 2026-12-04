@@ -84,8 +84,7 @@ class SubtitleStyle {
       fontSize: (json['fontSize'] as num?)?.toDouble() ?? 20,
       color: json['color'] as int? ?? 0xFFFFFFFF,
       backgroundColor: json['backgroundColor'] as int? ?? 0xAA000000,
-      bottomPadding:
-          (json['bottomPadding'] as num?)?.toDouble() ?? 24,
+      bottomPadding: (json['bottomPadding'] as num?)?.toDouble() ?? 24,
     );
   }
 }
@@ -97,6 +96,7 @@ class PlaybackPreferences {
     this.subtitleLanguage,
     this.subtitleStyle = SubtitleStyle.defaults,
     this.fit = VideoFit.contain,
+    this.volume = 1.0,
   });
 
   final double rate;
@@ -104,6 +104,7 @@ class PlaybackPreferences {
   final String? subtitleLanguage;
   final SubtitleStyle subtitleStyle;
   final VideoFit fit;
+  final double volume;
 
   PlaybackPreferences copyWith({
     double? rate,
@@ -111,6 +112,7 @@ class PlaybackPreferences {
     String? subtitleLanguage,
     SubtitleStyle? subtitleStyle,
     VideoFit? fit,
+    double? volume,
   }) {
     return PlaybackPreferences(
       rate: rate ?? this.rate,
@@ -118,6 +120,7 @@ class PlaybackPreferences {
       subtitleLanguage: subtitleLanguage ?? this.subtitleLanguage,
       subtitleStyle: subtitleStyle ?? this.subtitleStyle,
       fit: fit ?? this.fit,
+      volume: volume ?? this.volume,
     );
   }
 
@@ -128,6 +131,7 @@ class PlaybackPreferences {
       'subtitleLanguage': subtitleLanguage,
       'subtitleStyle': subtitleStyle.toJson(),
       'fit': fit.name,
+      'volume': volume,
     };
   }
 
@@ -151,6 +155,7 @@ class PlaybackPreferences {
           ? SubtitleStyle.defaults
           : SubtitleStyle.fromJson(styleJson),
       fit: fit,
+      volume: (json['volume'] as num?)?.toDouble() ?? 1.0,
     );
   }
 }
