@@ -1,16 +1,20 @@
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../constants/demo_titles.dart';
+import '../../../features/library/data/models/tmdb_models.dart';
+import '../../../features/library/domain/entities/media_title.dart';
+import '../../../features/library/presentation/providers/library_providers.dart';
 import '../providers/shell_providers.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_spacing.dart';
 import '../theme/app_text_styles.dart';
 
-Future<void> showTitleDetails(BuildContext context, DemoTitle title) {
+Future<void> showTitleDetails(BuildContext context, MediaTitle title) {
   return showModalBottomSheet<void>(
     context: context,
     backgroundColor: AppColors.surface,
+    isScrollControlled: true,
     shape: const RoundedRectangleBorder(
       borderRadius: BorderRadius.vertical(
         top: Radius.circular(AppSpacing.radiusXl),
@@ -25,82 +29,296 @@ Future<void> showTitleDetails(BuildContext context, DemoTitle title) {
 class TitleDetailsSheet extends ConsumerWidget {
   const TitleDetailsSheet({required this.title, super.key});
 
-  final DemoTitle title;
+  final MediaTitle title;
+
+  bool get _isDemo => title.id.startsWith('demo:');
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final bool saved = ref.watch(myListProvider).contains(title.id);
-    return Padding(
-      padding: const EdgeInsets.all(AppSpacing.xl),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: <Widget>[
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: <Widget>[
-              Container(
-                width: 72,
-                height: 108,
-                decoration: BoxDecoration(
-                  color: title.posterColor,
-                  borderRadius: BorderRadius.circular(AppSpacing.radiusMd),
+    final MediaTitle display = title.tmdbId == null
+        ? title
+        : ref
+              .watch(
+                titleDetailsProvider(
+                  (tmdbId: title.tmdbId!, type: title.mediaType),
                 ),
-                child: Center(
-                  child: Text(
-                    title.title[0],
-                    style: AppTextStyles.posterInitial,
+              )
+              .value ??
+          title;
+    final bool saved = ref.watch(myListProvider).contains(title.id);
+    final String meta = <String>[
+      if (display.year != null) display.year.toString(),
+      if (display.genre.isNotEmpty) display.genre,
+      if (display.durationLabel.isNotEmpty) display.durationLabel,
+    ].join(' · ');
+    return Padding(
+      padding: EdgeInsets.only(
+        left: AppSpacing.xl,
+        right: AppSpacing.xl,
+        top: AppSpacing.xl,
+        bottom:
+            AppSpacing.xl + MediaQuery.of(context).viewInsets.bottom,
+      ),
+      child: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: <Widget>[
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: <Widget>[
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(AppSpacing.radiusMd),
+                  child: SizedBox(
+                    width: 72,
+                    height: 108,
+                    child: display.posterUrl == null
+                        ? Container(
+                            color: Color(
+                              display.posterColor ?? 0xFF2A2A2A,
+                            ),
+                            child: Center(
+                              child: Text(
+                                display.title.isEmpty
+                                    ? '?'
+                                    : display.title[0],
+                                style: AppTextStyles.posterInitial,
+                              ),
+                            ),
+                          )
+                        : CachedNetworkImage(
+                            imageUrl: display.posterUrl!,
+                            fit: BoxFit.cover,
+                            placeholder: (_, _) => Container(
+                              color: Color(
+                                display.posterColor ?? 0xFF2A2A2A,
+                              ),
+                            ),
+                            errorWidget: (_, _, _) => Container(
+                              color: Color(
+                                display.posterColor ?? 0xFF2A2A2A,
+                              ),
+                            ),
+                          ),
                   ),
                 ),
-              ),
-              const SizedBox(width: AppSpacing.lg),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: <Widget>[
-                    Text(title.title, style: AppTextStyles.headline),
-                    const SizedBox(height: AppSpacing.xs),
-                    Text(
-                      '${title.year} · ${title.genre} · ${title.durationLabel}',
-                      style: AppTextStyles.bodySecondary,
-                    ),
-                    const SizedBox(height: AppSpacing.xs),
-                    Text('★ ${title.rating} · ${title.typeLabel}', style: AppTextStyles.caption),
-                  ],
+                const SizedBox(width: AppSpacing.lg),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: <Widget>[
+                      Text(display.title, style: AppTextStyles.headline),
+                      const SizedBox(height: AppSpacing.xs),
+                      if (meta.isNotEmpty)
+                        Text(meta, style: AppTextStyles.bodySecondary),
+                      const SizedBox(height: AppSpacing.xs),
+                      Text(
+                        display.rating > 0
+                            ? '★ ${display.rating.toStringAsFixed(1)} · ${display.typeLabel}'
+                            : display.typeLabel,
+                        style: AppTextStyles.caption,
+                      ),
+                    ],
+                  ),
                 ),
+              ],
+            ),
+            const SizedBox(height: AppSpacing.lg),
+            if (display.overview.isNotEmpty)
+              Text(display.overview, style: AppTextStyles.body),
+            if (display.cast.isNotEmpty) ...<Widget>[
+              const SizedBox(height: AppSpacing.lg),
+              const Text('Cast', style: AppTextStyles.headline),
+              const SizedBox(height: AppSpacing.sm),
+              Text(
+                display.cast.join(', '),
+                style: AppTextStyles.bodySecondary,
               ),
             ],
-          ),
-          const SizedBox(height: AppSpacing.lg),
-          Text(title.overview, style: AppTextStyles.body),
-          const SizedBox(height: AppSpacing.lg),
-          SizedBox(
-            width: double.infinity,
-            child: ElevatedButton.icon(
-              onPressed: () =>
-                  ref.read(myListProvider.notifier).toggle(title.id),
-              style: ElevatedButton.styleFrom(
-                backgroundColor: saved ? AppColors.card : AppColors.accent,
-                foregroundColor: AppColors.primaryText,
-                padding: const EdgeInsets.symmetric(vertical: AppSpacing.md),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(AppSpacing.radiusMd),
+            if (display.mediaType == MediaType.tv &&
+                display.tmdbId != null) ...<Widget>[
+              const SizedBox(height: AppSpacing.lg),
+              _TvSeasonsSection(tmdbId: display.tmdbId!),
+            ],
+            const SizedBox(height: AppSpacing.lg),
+            SizedBox(
+              width: double.infinity,
+              child: ElevatedButton.icon(
+                onPressed: () =>
+                    ref.read(myListProvider.notifier).toggle(title.id),
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: saved ? AppColors.card : AppColors.accent,
+                  foregroundColor: AppColors.primaryText,
+                  padding: const EdgeInsets.symmetric(vertical: AppSpacing.md),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(AppSpacing.radiusMd),
+                  ),
+                ),
+                icon: Icon(saved ? Icons.check : Icons.add, size: 18),
+                label: Text(
+                  saved ? 'In My List' : 'Add to My List',
+                  style: AppTextStyles.button,
                 ),
               ),
-              icon: Icon(saved ? Icons.check : Icons.add, size: 18),
-              label: Text(
-                saved ? 'In My List' : 'Add to My List',
-                style: AppTextStyles.button,
+            ),
+            if (_isDemo) ...<Widget>[
+              const SizedBox(height: AppSpacing.md),
+              const Text(
+                'Demo title — import your own files to see real titles here.',
+                style: AppTextStyles.caption,
+                textAlign: TextAlign.center,
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _TvSeasonsSection extends ConsumerStatefulWidget {
+  const _TvSeasonsSection({required this.tmdbId});
+
+  final int tmdbId;
+
+  @override
+  ConsumerState<_TvSeasonsSection> createState() => _TvSeasonsSectionState();
+}
+
+class _TvSeasonsSectionState extends ConsumerState<_TvSeasonsSection> {
+  int? _selectedSeason;
+
+  @override
+  Widget build(BuildContext context) {
+    final AsyncValue<List<TmdbSeason>> seasonsAsync =
+        ref.watch(tvSeasonsProvider(widget.tmdbId));
+    return seasonsAsync.when(
+      data: (List<TmdbSeason> seasons) {
+        if (seasons.isEmpty) {
+          return const SizedBox.shrink();
+        }
+        final int selected =
+            _selectedSeason ?? seasons.first.seasonNumber;
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: <Widget>[
+            const Text('Seasons', style: AppTextStyles.headline),
+            const SizedBox(height: AppSpacing.sm),
+            SizedBox(
+              height: 36,
+              child: ListView.separated(
+                scrollDirection: Axis.horizontal,
+                itemCount: seasons.length,
+                separatorBuilder: (_, _) =>
+                    const SizedBox(width: AppSpacing.sm),
+                itemBuilder: (BuildContext context, int index) {
+                  final TmdbSeason season = seasons[index];
+                  final bool active = season.seasonNumber == selected;
+                  return ChoiceChip(
+                    label: Text('S${season.seasonNumber}'),
+                    selected: active,
+                    selectedColor: AppColors.accent,
+                    backgroundColor: AppColors.card,
+                    labelStyle: AppTextStyles.button,
+                    onSelected: (_) {
+                      setState(() {
+                        _selectedSeason = season.seasonNumber;
+                      });
+                    },
+                  );
+                },
               ),
             ),
+            const SizedBox(height: AppSpacing.sm),
+            _EpisodeList(tmdbId: widget.tmdbId, season: selected),
+          ],
+        );
+      },
+      loading: () => const SizedBox(
+        height: 24,
+        child: Center(
+          child: SizedBox(
+            width: 20,
+            height: 20,
+            child: CircularProgressIndicator(
+              strokeWidth: 2,
+              color: AppColors.accent,
+            ),
           ),
-          const SizedBox(height: AppSpacing.md),
-          const Text(
-            'Demo title — playback and TMDB metadata arrive in later milestones.',
-            style: AppTextStyles.caption,
-            textAlign: TextAlign.center,
+        ),
+      ),
+      error: (_, _) => const SizedBox.shrink(),
+    );
+  }
+}
+
+class _EpisodeList extends ConsumerWidget {
+  const _EpisodeList({required this.tmdbId, required this.season});
+
+  final int tmdbId;
+  final int season;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final AsyncValue<List<TmdbEpisode>> episodesAsync = ref.watch(
+      seasonEpisodesProvider((tmdbId: tmdbId, season: season)),
+    );
+    return episodesAsync.when(
+      data: (List<TmdbEpisode> episodes) {
+        if (episodes.isEmpty) {
+          return const Text(
+            'No episode details for this season.',
+            style: AppTextStyles.bodySecondary,
+          );
+        }
+        return Column(
+          children: episodes
+              .map(
+                (TmdbEpisode episode) => ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  dense: true,
+                  leading: CircleAvatar(
+                    backgroundColor: AppColors.card,
+                    child: Text(
+                      '${episode.episodeNumber}',
+                      style: AppTextStyles.body,
+                    ),
+                  ),
+                  title: Text(
+                    episode.name.isEmpty
+                        ? 'Episode ${episode.episodeNumber}'
+                        : episode.name,
+                    style: AppTextStyles.body,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                  subtitle: episode.runtimeMinutes == null
+                      ? null
+                      : Text(
+                          '${episode.runtimeMinutes}m',
+                          style: AppTextStyles.caption,
+                        ),
+                ),
+              )
+              .toList(),
+        );
+      },
+      loading: () => const SizedBox(
+        height: 24,
+        child: Center(
+          child: SizedBox(
+            width: 20,
+            height: 20,
+            child: CircularProgressIndicator(
+              strokeWidth: 2,
+              color: AppColors.accent,
+            ),
           ),
-        ],
+        ),
+      ),
+      error: (_, _) => const Text(
+        'Episodes could not be loaded.',
+        style: AppTextStyles.bodySecondary,
       ),
     );
   }

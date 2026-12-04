@@ -1,6 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
-import '../constants/demo_titles.dart';
+import '../../../features/library/domain/entities/media_title.dart';
 import '../theme/app_spacing.dart';
 import 'poster_card.dart';
 import 'section_header.dart';
@@ -14,7 +14,7 @@ class ContentRow extends StatelessWidget {
   });
 
   final String title;
-  final List<DemoTitle> titles;
+  final List<MediaTitle> titles;
   final VoidCallback? onSeeAll;
 
   @override

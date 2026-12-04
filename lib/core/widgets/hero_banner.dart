@@ -1,7 +1,8 @@
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../constants/demo_titles.dart';
+import '../../../features/library/domain/entities/media_title.dart';
 import '../providers/shell_providers.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_spacing.dart';
@@ -11,29 +12,46 @@ import 'title_details_sheet.dart';
 class HeroBanner extends ConsumerWidget {
   const HeroBanner({required this.title, super.key});
 
-  final DemoTitle title;
+  final MediaTitle title;
+
+  Color get _fallbackColor => Color(title.posterColor ?? 0xFF2A2A2A);
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final bool saved = ref.watch(myListProvider).contains(title.id);
+    final String meta = <String>[
+      if (title.year != null) title.year.toString(),
+      if (title.genre.isNotEmpty) title.genre,
+      if (title.durationLabel.isNotEmpty) title.durationLabel,
+      if (title.rating > 0) '★ ${title.rating.toStringAsFixed(1)}',
+    ].join(' · ');
     return GestureDetector(
       onTap: () => showTitleDetails(context, title),
       child: Container(
         height: AppSpacing.heroHeight,
         width: double.infinity,
-        color: title.posterColor,
+        color: _fallbackColor,
         child: Stack(
+          fit: StackFit.expand,
           children: <Widget>[
-            Center(
-              child: Text(
-                title.title[0],
-                style: const TextStyle(
-                  fontSize: 180,
-                  fontWeight: FontWeight.w900,
-                  color: Color(0x22FFFFFF),
+            if (title.backdropUrl != null)
+              CachedNetworkImage(
+                imageUrl: title.backdropUrl!,
+                fit: BoxFit.cover,
+                placeholder: (_, _) => Container(color: _fallbackColor),
+                errorWidget: (_, _, _) => Container(color: _fallbackColor),
+              )
+            else
+              Center(
+                child: Text(
+                  title.title.isEmpty ? '?' : title.title[0],
+                  style: const TextStyle(
+                    fontSize: 180,
+                    fontWeight: FontWeight.w900,
+                    color: Color(0x22FFFFFF),
+                  ),
                 ),
               ),
-            ),
             Container(
               decoration: const BoxDecoration(
                 gradient: LinearGradient(
@@ -59,10 +77,8 @@ class HeroBanner extends ConsumerWidget {
                   const SizedBox(height: AppSpacing.xs),
                   Text(title.title, style: AppTextStyles.display),
                   const SizedBox(height: AppSpacing.xs),
-                  Text(
-                    '${title.year} · ${title.genre} · ${title.durationLabel} · ★ ${title.rating}',
-                    style: AppTextStyles.bodySecondary,
-                  ),
+                  if (meta.isNotEmpty)
+                    Text(meta, style: AppTextStyles.bodySecondary),
                   const SizedBox(height: AppSpacing.sm),
                   Text(
                     title.overview,

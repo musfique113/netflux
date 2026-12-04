@@ -5,13 +5,15 @@ experience. Browse your own downloaded movies and TV shows, track watch
 progress, and sync it across devices.
 
 M0 is the app shell only: navigation, design system, and demo content.
-Playback, TMDB metadata, local file import, and sync arrive in later
-milestones.
+M1 adds the local library: Drift database, TMDB metadata, filename
+parsing, and file import with automatic TMDB matching. Playback and sync
+arrive in later milestones.
 
 ## Status
 
 - M0 — App shell, design system, demo rows, working My List state
-- M1 — Local library: file import, filename parsing, TMDB matching
+- M1 — Local library: Drift database, TMDB client, filename parser,
+  file/folder import with TMDB matching and manual match (done)
 - M2 — Player: media_kit, audio/subtitle tracks, speed, resume, PiP
 - M3 — Progress and discovery: Continue Watching, history, watchlist
 - M4 — Android TV layouts and D-pad navigation
@@ -45,6 +47,10 @@ lib/
     search/         presentation/pages/search_page.dart
     downloads/      presentation/pages/downloads_page.dart
     mylist/         presentation/pages/mylist_page.dart
+    library/        domain (entities, repositories, usecases, filename
+                    parser), data (TMDB client, Drift database,
+                    repository impl), presentation (providers, import
+                    flow, manual match dialog)
 ```
 
 Each feature follows clean architecture as it grows:
@@ -89,7 +95,11 @@ flutter build apk --release --dart-define TMDB_API_KEY=<your key>
 ```
 
 The app reads it with `const String.fromEnvironment('TMDB_API_KEY')`.
-M1 wires the TMDB client; M0 does not call the network at all.
+Without a key the app falls back to the built-in demo titles, so it
+always runs. With a key, Home shows live TMDB trending, Search queries
+TMDB, and file import auto-matches filenames to TMDB titles. TMDB
+requests are cached in memory for 10 minutes and kept modest to stay
+under the 40 requests / 10 seconds limit.
 
 ## Firebase (M5)
 

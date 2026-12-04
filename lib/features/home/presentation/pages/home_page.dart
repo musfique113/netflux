@@ -1,6 +1,9 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../library/data/models/demo_title_mapper.dart';
+import '../../../library/domain/entities/media_title.dart';
+import '../../../library/presentation/providers/library_providers.dart';
 import '../../../../core/constants/demo_titles.dart';
 import '../../../../core/providers/shell_providers.dart';
 import '../../../../core/theme/app_colors.dart';
@@ -15,8 +18,29 @@ class HomePage extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final List<DemoTitle> myList = demoTitles
-        .where((DemoTitle title) => ref.watch(myListProvider).contains(title.id))
+    final AsyncValue<List<MediaTitle>> trendingAsync =
+        ref.watch(trendingProvider);
+    final AsyncValue<List<MediaTitle>> libraryAsync =
+        ref.watch(libraryTitlesProvider);
+    final List<MediaTitle> demoTrending =
+        trendingTitles.map((DemoTitle d) => d.toMediaTitle()).toList();
+    final List<MediaTitle> trending =
+        trendingAsync.value ?? demoTrending;
+    final MediaTitle featured =
+        trending.isNotEmpty ? trending.first : featuredTitle.toMediaTitle();
+    final List<MediaTitle> library = libraryAsync.value ?? <MediaTitle>[];
+    final List<MediaTitle> continueWatching = demoTitlesAsMedia()
+        .where((MediaTitle title) => title.progress != null)
+        .toList();
+    final Set<String> savedIds = ref.watch(myListProvider);
+    final Map<String, MediaTitle> lookup = <String, MediaTitle>{
+      for (final MediaTitle title in demoTitlesAsMedia()) title.id: title,
+      for (final MediaTitle title in trending) title.id: title,
+      for (final MediaTitle title in library) title.id: title,
+    };
+    final List<MediaTitle> myList = savedIds
+        .map((String id) => lookup[id])
+        .whereType<MediaTitle>()
         .toList();
     return CustomScrollView(
       slivers: <Widget>[
@@ -35,13 +59,17 @@ class HomePage extends ConsumerWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: <Widget>[
-              HeroBanner(title: featuredTitle),
+              HeroBanner(title: featured),
               const SizedBox(height: AppSpacing.xl),
-              ContentRow(title: 'Trending Now', titles: trendingTitles),
+              ContentRow(title: 'Trending Now', titles: trending),
               const SizedBox(height: AppSpacing.xl),
+              if (library.isNotEmpty) ...<Widget>[
+                ContentRow(title: 'My Library', titles: library),
+                const SizedBox(height: AppSpacing.xl),
+              ],
               ContentRow(
                 title: 'Continue Watching',
-                titles: continueWatchingTitles,
+                titles: continueWatching,
               ),
               const SizedBox(height: AppSpacing.xl),
               if (myList.isEmpty)

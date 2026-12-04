@@ -1,7 +1,9 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../../../core/constants/demo_titles.dart';
+import '../../../library/data/models/demo_title_mapper.dart';
+import '../../../library/domain/entities/media_title.dart';
+import '../../../library/presentation/providers/library_providers.dart';
 import '../../../../core/providers/shell_providers.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/widgets/empty_state.dart';
@@ -13,8 +15,18 @@ class MyListPage extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final Set<String> savedIds = ref.watch(myListProvider);
-    final List<DemoTitle> saved = demoTitles
-        .where((DemoTitle title) => savedIds.contains(title.id))
+    final List<MediaTitle> trending =
+        ref.watch(trendingProvider).value ?? <MediaTitle>[];
+    final List<MediaTitle> library =
+        ref.watch(libraryTitlesProvider).value ?? <MediaTitle>[];
+    final Map<String, MediaTitle> lookup = <String, MediaTitle>{
+      for (final MediaTitle title in demoTitlesAsMedia()) title.id: title,
+      for (final MediaTitle title in trending) title.id: title,
+      for (final MediaTitle title in library) title.id: title,
+    };
+    final List<MediaTitle> saved = savedIds
+        .map((String id) => lookup[id])
+        .whereType<MediaTitle>()
         .toList();
     return Scaffold(
       appBar: AppBar(title: const Text('My List')),

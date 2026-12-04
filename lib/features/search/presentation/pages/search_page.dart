@@ -1,7 +1,10 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../../../core/constants/demo_titles.dart';
+import '../../../library/data/models/demo_title_mapper.dart';
+import '../../../library/domain/entities/media_title.dart';
+import '../../../library/presentation/providers/library_providers.dart';
+import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/theme/app_text_styles.dart';
 import '../../../../core/widgets/poster_card.dart';
@@ -18,18 +21,65 @@ class SearchQueryNotifier extends Notifier<String> {
 final NotifierProvider<SearchQueryNotifier, String> searchQueryProvider =
     NotifierProvider<SearchQueryNotifier, String>(SearchQueryNotifier.new);
 
+final FutureProvider<List<MediaTitle>> tmdbSearchProvider =
+    FutureProvider<List<MediaTitle>>((Ref ref) async {
+  final String query = ref.watch(searchQueryProvider).trim();
+  if (query.isEmpty) {
+    return <MediaTitle>[];
+  }
+  final tmdb = ref.watch(tmdbDataSourceProvider);
+  if (!tmdb.hasKey) {
+    return <MediaTitle>[];
+  }
+  await Future<void>.delayed(const Duration(milliseconds: 400));
+  try {
+    return await tmdb.search(query);
+  } catch (_) {
+    return <MediaTitle>[];
+  }
+});
+
 class SearchPage extends ConsumerWidget {
   const SearchPage({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final String query = ref.watch(searchQueryProvider).trim().toLowerCase();
-    final List<DemoTitle> results = query.isEmpty
-        ? demoTitles
-        : demoTitles.where((DemoTitle title) {
-            return title.title.toLowerCase().contains(query) ||
-                title.genre.toLowerCase().contains(query);
-          }).toList();
+    final String query = ref.watch(searchQueryProvider).trim();
+    final String lowerQuery = query.toLowerCase();
+    final AsyncValue<List<MediaTitle>> tmdbAsync =
+        ref.watch(tmdbSearchProvider);
+    final AsyncValue<List<MediaTitle>> libraryAsync =
+        ref.watch(libraryTitlesProvider);
+    final List<MediaTitle> library =
+        libraryAsync.value ?? <MediaTitle>[];
+    final List<MediaTitle> localPool = <MediaTitle>[
+      ...demoTitlesAsMedia(),
+      ...library,
+    ];
+    final List<MediaTitle> tmdbResults = tmdbAsync.value ?? <MediaTitle>[];
+    final List<MediaTitle> results;
+    if (query.isEmpty) {
+      results = localPool;
+    } else {
+      final List<MediaTitle> localMatches = localPool
+          .where(
+            (MediaTitle title) =>
+                title.title.toLowerCase().contains(lowerQuery) ||
+                title.genre.toLowerCase().contains(lowerQuery),
+          )
+          .toList();
+      final Set<int?> tmdbIds =
+          tmdbResults.map((MediaTitle t) => t.tmdbId).toSet();
+      final List<MediaTitle> dedupedLocal = localMatches
+          .where(
+            (MediaTitle title) =>
+                title.tmdbId == null || !tmdbIds.contains(title.tmdbId),
+          )
+          .toList();
+      results = <MediaTitle>[...tmdbResults, ...dedupedLocal];
+    }
+    final bool searching =
+        query.isNotEmpty && tmdbAsync.isLoading;
     return Scaffold(
       appBar: AppBar(title: const Text('Search')),
       body: Column(
@@ -56,6 +106,20 @@ class SearchPage extends ConsumerWidget {
               style: AppTextStyles.headline,
             ),
           ),
+          if (searching)
+            const Padding(
+              padding: EdgeInsets.only(
+                left: AppSpacing.lg,
+                right: AppSpacing.lg,
+                top: AppSpacing.md,
+              ),
+              child: LinearProgressIndicator(
+                backgroundColor: AppColors.progressTrack,
+                valueColor: AlwaysStoppedAnimation<Color>(
+                  AppColors.progressValue,
+                ),
+              ),
+            ),
           const SizedBox(height: AppSpacing.md),
           Expanded(
             child: results.isEmpty
@@ -63,7 +127,9 @@ class SearchPage extends ConsumerWidget {
                     child: Padding(
                       padding: const EdgeInsets.all(AppSpacing.xl),
                       child: Text(
-                        "No results for '$query'. Try another title or genre.",
+                        query.isEmpty
+                            ? 'No titles in your library yet.'
+                            : "No results for '$query'. Try another title or genre.",
                         style: AppTextStyles.bodySecondary,
                         textAlign: TextAlign.center,
                       ),
