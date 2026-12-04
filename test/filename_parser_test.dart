@@ -162,6 +162,38 @@ void main() {
       expect(b.endEpisode, 4);
     });
 
+    test('parses s1ep1, s32ep1, and folder-based s1/s32/ep2 layouts', () {
+      final ParsedFilename a = parseFilename('Dark.s1ep1.mkv');
+      expect(a.isTv, isTrue);
+      expect(a.title, 'Dark');
+      expect(a.season, 1);
+      expect(a.episode, 1);
+
+      final ParsedFilename b = parseFilename('Naruto s32ep12 1080p.mp4');
+      expect(b.isTv, isTrue);
+      expect(b.title, 'Naruto');
+      expect(b.season, 32);
+      expect(b.episode, 12);
+
+      final ParsedFilename c = parseMediaPath('Bleach/s32/ep2.mkv');
+      expect(c.isTv, isTrue);
+      expect(c.title, 'Bleach');
+      expect(c.season, 32);
+      expect(c.episode, 2);
+
+      final ParsedFilename d = parseMediaPath('Bleach/s1/ep1.mp4');
+      expect(d.isTv, isTrue);
+      expect(d.title, 'Bleach');
+      expect(d.season, 1);
+      expect(d.episode, 1);
+
+      final ParsedFilename e = parseMediaPath('Bleach/S32/Pilot.mkv');
+      expect(e.isTv, isTrue);
+      expect(e.title, 'Bleach');
+      expect(e.season, 32);
+      expect(e.episode, isNull);
+    });
+
     test('multi-part movie strips part marker from search title', () {
       final ParsedFilename result = parseFilename(
         'Dune.2021.Part.1.1080p.REMUX.ATMOS.mkv',

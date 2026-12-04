@@ -787,6 +787,30 @@ class LibraryDatabase extends _$LibraryDatabase {
     return row == null ? null : _rowToTitle(row);
   }
 
+  Future<MediaTitle?> findTitleByNormalizedName(
+    String name,
+    MediaType mediaType,
+  ) async {
+    final String typeStr = mediaType == MediaType.tv ? 'tv' : 'movie';
+    final String target = name.trim().toLowerCase();
+    if (target.isEmpty) return null;
+    final List<Title> rows = await (select(
+      titles,
+    )..where((Titles t) => t.mediaType.equals(typeStr))).get();
+    for (final Title row in rows) {
+      if (row.title.trim().toLowerCase() == target) {
+        return _rowToTitle(row);
+      }
+    }
+    return null;
+  }
+
+  Future<void> updateTitleSeasonCount(int titleId, int seasonCount) async {
+    await (update(titles)..where((Titles t) => t.id.equals(titleId))).write(
+      TitlesCompanion(seasonCount: Value<int?>(seasonCount)),
+    );
+  }
+
   Future<MediaTitle> upsertTitle(MediaTitle title) async {
     final String mediaTypeStr = title.mediaType == MediaType.tv
         ? 'tv'

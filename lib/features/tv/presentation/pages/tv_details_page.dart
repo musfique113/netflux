@@ -6,9 +6,9 @@ import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/theme/app_text_styles.dart';
 import '../../../../core/utils/date_format.dart';
-import '../../../library/data/models/tmdb_models.dart';
 import '../../../library/domain/entities/media_file.dart';
 import '../../../library/domain/entities/media_title.dart';
+import '../../../library/domain/entities/show_episode_item.dart';
 import '../../../library/presentation/providers/library_providers.dart';
 import '../../../playback/domain/entities/playback_progress.dart';
 import '../../../playback/presentation/pages/player_page.dart';
@@ -185,15 +185,17 @@ class TvDetailsPage extends ConsumerWidget {
                     ],
                   ),
                   if (display.mediaType == MediaType.tv &&
-                      display.tmdbId != null) ...<Widget>[
+                      (display.tmdbId != null ||
+                          title.dbId != null)) ...<Widget>[
                     const SizedBox(height: AppSpacing.xxl),
                     _TvSeasonsSection(
-                      tmdbId: display.tmdbId!,
+                      tmdbId: display.tmdbId,
                       dbId: title.dbId,
                       title: display,
                     ),
                   ],
-                  if (title.dbId != null) ...<Widget>[
+                  if (title.dbId != null &&
+                      display.mediaType != MediaType.tv) ...<Widget>[
                     const SizedBox(height: AppSpacing.xxl),
                     _TvFileList(dbId: title.dbId!, title: display),
                   ],
@@ -297,7 +299,7 @@ class _TvSeasonsSection extends ConsumerStatefulWidget {
     required this.title,
   });
 
-  final int tmdbId;
+  final int? tmdbId;
   final int? dbId;
   final MediaTitle title;
 
@@ -310,15 +312,21 @@ class _TvSeasonsSectionState extends ConsumerState<_TvSeasonsSection> {
 
   @override
   Widget build(BuildContext context) {
-    final AsyncValue<List<TmdbSeason>> seasonsAsync = ref.watch(
-      tvSeasonsProvider(widget.tmdbId),
+    final AsyncValue<List<ShowSeasonSummary>> seasonsAsync = ref.watch(
+      showSeasonsProvider((dbId: widget.dbId, tmdbId: widget.tmdbId)),
     );
     return seasonsAsync.when(
-      data: (List<TmdbSeason> seasons) {
+      data: (List<ShowSeasonSummary> seasons) {
         if (seasons.isEmpty) {
           return const SizedBox.shrink();
         }
-        final int selected = _selectedSeason ?? seasons.first.seasonNumber;
+        final int selected =
+            (_selectedSeason != null &&
+                seasons.any(
+                  (ShowSeasonSummary s) => s.seasonNumber == _selectedSeason,
+                ))
+            ? _selectedSeason!
+            : seasons.first.seasonNumber;
         return Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: <Widget>[
@@ -332,10 +340,13 @@ class _TvSeasonsSectionState extends ConsumerState<_TvSeasonsSection> {
                 separatorBuilder: (_, _) =>
                     const SizedBox(width: AppSpacing.sm),
                 itemBuilder: (BuildContext context, int index) {
-                  final TmdbSeason season = seasons[index];
+                  final ShowSeasonSummary season = seasons[index];
                   final bool active = season.seasonNumber == selected;
+                  final String label = season.localCount > 0
+                      ? '${season.shortLabel} (${season.localCount})'
+                      : season.shortLabel;
                   return ChoiceChip(
-                    label: Text('Season ${season.seasonNumber}'),
+                    label: Text(label),
                     selected: active,
                     selectedColor: AppColors.accent,
                     backgroundColor: AppColors.card,
@@ -385,7 +396,7 @@ class _TvEpisodeList extends ConsumerWidget {
     required this.title,
   });
 
-  final int tmdbId;
+  final int? tmdbId;
   final int season;
   final int? dbId;
   final MediaTitle title;
@@ -400,16 +411,13 @@ class _TvEpisodeList extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final AsyncValue<List<TmdbEpisode>> episodesAsync = ref.watch(
-      seasonEpisodesProvider((tmdbId: tmdbId, season: season)),
+    final AsyncValue<List<ShowEpisodeItem>> episodesAsync = ref.watch(
+      showSeasonEpisodesProvider((dbId: dbId, tmdbId: tmdbId, season: season)),
     );
     final Map<int, PlaybackProgress> progressByFile =
         ref.watch(allProgressProvider).value ?? <int, PlaybackProgress>{};
-    final List<MediaFile> files = dbId == null
-        ? <MediaFile>[]
-        : ref.watch(filesForTitleProvider(dbId!)).value ?? <MediaFile>[];
     return episodesAsync.when(
-      data: (List<TmdbEpisode> episodes) {
+      data: (List<ShowEpisodeItem> episodes) {
         if (episodes.isEmpty) {
           return const Text(
             'No episode details for this season.',
@@ -417,13 +425,8 @@ class _TvEpisodeList extends ConsumerWidget {
           );
         }
         return Column(
-          children: episodes.map((TmdbEpisode episode) {
-            final MediaFile? file = files
-                .where(
-                  (MediaFile f) =>
-                      f.season == season && f.episode == episode.episodeNumber,
-                )
-                .firstOrNull;
+          children: episodes.map((ShowEpisodeItem episode) {
+            final MediaFile? file = episode.localFile;
             final PlaybackProgress? progress = file?.id == null
                 ? null
                 : progressByFile[file!.id!];
@@ -467,8 +470,11 @@ class _TvEpisodeList extends ConsumerWidget {
                                 color: Colors.white,
                               )
                             : Text(
-                                '${episode.episodeNumber}',
-                                style: AppTextStyles.body,
+                                episode.code,
+                                style: AppTextStyles.caption.copyWith(
+                                  color: AppColors.primaryText,
+                                  fontWeight: FontWeight.w700,
+                                ),
                               ),
                       ),
                       const SizedBox(width: AppSpacing.lg),
@@ -477,9 +483,9 @@ class _TvEpisodeList extends ConsumerWidget {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: <Widget>[
                             Text(
-                              episode.name.isEmpty
+                              episode.title.isEmpty
                                   ? 'Episode ${episode.episodeNumber}'
-                                  : episode.name,
+                                  : episode.title,
                               style: AppTextStyles.body,
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,

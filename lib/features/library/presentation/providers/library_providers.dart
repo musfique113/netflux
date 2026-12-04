@@ -1,6 +1,8 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:path/path.dart' as p;
 
 import '../../../../core/constants/demo_titles.dart';
+import '../../../playback/presentation/providers/player_providers.dart';
 import '../../data/datasources/library_local_datasource.dart';
 import '../../data/datasources/tmdb_remote_datasource.dart';
 import '../../data/models/demo_title_mapper.dart';
@@ -11,6 +13,7 @@ import '../../data/services/platform_media_source_gateway.dart';
 import '../../domain/entities/media_file.dart';
 import '../../domain/entities/media_source.dart';
 import '../../domain/entities/media_title.dart';
+import '../../domain/entities/show_episode_item.dart';
 import '../../domain/entities/upcoming_item.dart';
 import '../../domain/repositories/library_repository.dart';
 import '../../domain/services/media_source_gateway.dart';
@@ -272,3 +275,177 @@ upcomingMediaProvider = FutureProvider<List<UpcomingItem>>((Ref ref) async {
 
   return items;
 });
+
+/// Season summaries for a TV show, merging local on-device files and optional
+/// TMDB season metadata sorted numerically (`S1`, `S2`, ..., `S32`).
+final showSeasonsProvider =
+    FutureProvider.family<List<ShowSeasonSummary>, ({int? dbId, int? tmdbId})>((
+      Ref ref,
+      ({int? dbId, int? tmdbId}) key,
+    ) async {
+      final Map<int, int> localCounts = <int, int>{};
+      if (key.dbId != null) {
+        final List<MediaFile> files = await ref.watch(
+          filesForTitleProvider(key.dbId!).future,
+        );
+        for (final MediaFile file in files) {
+          final int season = file.season ?? 1;
+          localCounts[season] = (localCounts[season] ?? 0) + 1;
+        }
+      }
+
+      final Map<int, int?> tmdbCounts = <int, int?>{};
+      if (key.tmdbId != null) {
+        try {
+          final List<TmdbSeason> remote = await ref.watch(
+            tvSeasonsProvider(key.tmdbId!).future,
+          );
+          for (final TmdbSeason season in remote) {
+            tmdbCounts[season.seasonNumber] = season.episodeCount;
+          }
+        } catch (_) {
+          // Local-first: stay functional offline or without a TMDB API key.
+        }
+      }
+
+      final List<int> sorted = <int>{
+        ...localCounts.keys,
+        ...tmdbCounts.keys,
+      }.toList()..sort();
+      return sorted
+          .map(
+            (int season) => ShowSeasonSummary(
+              seasonNumber: season,
+              localCount: localCounts[season] ?? 0,
+              tmdbEpisodeCount: tmdbCounts[season] ?? 0,
+            ),
+          )
+          .toList(growable: false);
+    });
+
+/// Episodes for a specific season of a TV show, merging local files organized
+/// by episode number (`S1E1`, `S1E2`, ...) with optional TMDB metadata.
+final showSeasonEpisodesProvider =
+    FutureProvider.family<
+      List<ShowEpisodeItem>,
+      ({int? dbId, int? tmdbId, int season})
+    >((Ref ref, ({int? dbId, int? tmdbId, int season}) key) async {
+      final List<MediaFile> localFiles = key.dbId != null
+          ? await ref.watch(filesForTitleProvider(key.dbId!).future)
+          : <MediaFile>[];
+      final List<MediaFile> seasonFiles =
+          localFiles
+              .where((MediaFile file) => (file.season ?? 1) == key.season)
+              .toList()
+            ..sort((MediaFile a, MediaFile b) {
+              final int epCompare = (a.episode ?? 9999).compareTo(
+                b.episode ?? 9999,
+              );
+              if (epCompare != 0) return epCompare;
+              return a.displayName.toLowerCase().compareTo(
+                b.displayName.toLowerCase(),
+              );
+            });
+
+      List<TmdbEpisode> tmdbEpisodes = const <TmdbEpisode>[];
+      if (key.tmdbId != null) {
+        try {
+          tmdbEpisodes = await ref.watch(
+            seasonEpisodesProvider((tmdbId: key.tmdbId!, season: key.season))
+                .future,
+          );
+        } catch (_) {
+          // Local-first: offline or missing TMDB key falls back to local files.
+        }
+      }
+
+      final Map<int, MediaFile> byEpisode = <int, MediaFile>{};
+      final List<MediaFile> unnumbered = <MediaFile>[];
+      for (final MediaFile file in seasonFiles) {
+        final int? ep = file.episode;
+        if (ep != null && !byEpisode.containsKey(ep)) {
+          byEpisode[ep] = file;
+        } else {
+          unnumbered.add(file);
+        }
+      }
+
+      final List<ShowEpisodeItem> items = <ShowEpisodeItem>[];
+      final Set<int> emitted = <int>{};
+
+      for (final TmdbEpisode ep in tmdbEpisodes) {
+        emitted.add(ep.episodeNumber);
+        items.add(
+          ShowEpisodeItem(
+            seasonNumber: key.season,
+            episodeNumber: ep.episodeNumber,
+            title: ep.name,
+            overview: ep.overview,
+            runtimeMinutes: ep.runtimeMinutes,
+            stillUrl: ep.stillUrl,
+            airDate: ep.airDate,
+            localFile: byEpisode[ep.episodeNumber],
+          ),
+        );
+      }
+
+      for (final MapEntry<int, MediaFile> entry in byEpisode.entries) {
+        if (emitted.contains(entry.key)) continue;
+        emitted.add(entry.key);
+        items.add(
+          ShowEpisodeItem(
+            seasonNumber: key.season,
+            episodeNumber: entry.key,
+            title: _localEpisodeTitle(entry.value, entry.key),
+            localFile: entry.value,
+          ),
+        );
+      }
+
+      int nextSequential = emitted.isEmpty
+          ? 1
+          : (emitted.reduce((int a, int b) => a > b ? a : b) + 1);
+      for (final MediaFile file in unnumbered) {
+        final int epNumber = file.episode ?? nextSequential++;
+        items.add(
+          ShowEpisodeItem(
+            seasonNumber: key.season,
+            episodeNumber: epNumber,
+            title: _localEpisodeTitle(file, epNumber),
+            localFile: file,
+          ),
+        );
+      }
+
+      items.sort(
+        (ShowEpisodeItem a, ShowEpisodeItem b) =>
+            a.episodeNumber.compareTo(b.episodeNumber),
+      );
+      return items;
+    });
+
+String _localEpisodeTitle(MediaFile file, int episodeNumber) {
+  final String stem = p.basenameWithoutExtension(file.fileName);
+  // Extract optional episode subtitle appearing right after SxEx / s1ep1 / ep1.
+  final RegExp marker = RegExp(
+    r'(?:[Ss]\d{1,3}[\s._-]*(?:[Ee][Pp]?|[Ee]pisode)[\s._-]*\d{1,3}|\b(?:[Ee][Pp]|[Ee]pisode)[\s._-]*\d{1,3}\b|\b\d{1,2}x\d{1,3}\b)',
+  );
+  final RegExpMatch? match = marker.firstMatch(stem);
+  if (match != null) {
+    String tail = stem.substring(match.end);
+    tail = tail
+        .replaceAll(
+          RegExp(
+            r'[\s._-]+(?:2160p|1080p|720p|480p|x264|x265|hevc|web-?dl|webrip|bluray|aac|hdr).*$',
+            caseSensitive: false,
+          ),
+          '',
+        )
+        .replaceAll(RegExp(r'[\s._-]+'), ' ')
+        .trim();
+    if (tail.isNotEmpty) {
+      return tail;
+    }
+  }
+  return 'Episode $episodeNumber';
+}

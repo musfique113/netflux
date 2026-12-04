@@ -18,6 +18,7 @@ import '../../../../core/widgets/upcoming_row.dart';
 import '../../../library/domain/entities/media_title.dart';
 import '../../../library/domain/entities/upcoming_item.dart';
 import '../../../library/presentation/pages/library_browse_page.dart';
+import '../../../library/presentation/providers/import_providers.dart';
 import '../../../library/presentation/providers/library_providers.dart';
 import '../../../playback/domain/entities/continue_watching_item.dart';
 import '../../../playback/domain/entities/history_item.dart';
@@ -31,8 +32,27 @@ import '../../../watchlist/presentation/providers/watchlist_providers.dart';
 import '../providers/home_providers.dart';
 import '../widgets/featured_carousel.dart';
 
-class HomePage extends ConsumerWidget {
+enum _HomeFilter { all, tvShows, movies }
+
+class HomePage extends ConsumerStatefulWidget {
   const HomePage({super.key});
+
+  @override
+  ConsumerState<HomePage> createState() => _HomePageState();
+}
+
+class _HomePageState extends ConsumerState<HomePage> {
+  _HomeFilter _filter = _HomeFilter.all;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) {
+        ref.read(importProvider.notifier).loadExisting();
+      }
+    });
+  }
 
   void _openBrowse(BuildContext context, LibraryCategory category) {
     Navigator.of(context).push(
@@ -44,7 +64,7 @@ class HomePage extends ConsumerWidget {
   }
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  Widget build(BuildContext context) {
     final AsyncValue<List<FeaturedLocalFile>> featuredAsync = ref.watch(
       localFeaturedFilesProvider,
     );
@@ -208,7 +228,7 @@ class HomePage extends ConsumerWidget {
                       ],
                     ),
                   ),
-                const SizedBox(height: AppSpacing.xl),
+                const SizedBox(height: AppSpacing.md),
                 Center(
                   child: ConstrainedBox(
                     constraints: BoxConstraints(
@@ -217,6 +237,39 @@ class HomePage extends ConsumerWidget {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: <Widget>[
+                        if (libraryWithProgress.isNotEmpty) ...<Widget>[
+                          Padding(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: AppSpacing.lg,
+                            ),
+                            child: Wrap(
+                              spacing: AppSpacing.sm,
+                              children: <Widget>[
+                                _FilterPill(
+                                  label: 'All',
+                                  selected: _filter == _HomeFilter.all,
+                                  onTap: () =>
+                                      setState(() => _filter = _HomeFilter.all),
+                                ),
+                                _FilterPill(
+                                  label: 'TV Shows',
+                                  selected: _filter == _HomeFilter.tvShows,
+                                  onTap: () => setState(
+                                    () => _filter = _HomeFilter.tvShows,
+                                  ),
+                                ),
+                                _FilterPill(
+                                  label: 'Movies',
+                                  selected: _filter == _HomeFilter.movies,
+                                  onTap: () => setState(
+                                    () => _filter = _HomeFilter.movies,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          const SizedBox(height: AppSpacing.lg),
+                        ],
                         if (continueWatching.isNotEmpty) ...<Widget>[
                           _ContinueWatchingRow(
                             items: continueWatching,
@@ -224,15 +277,19 @@ class HomePage extends ConsumerWidget {
                           ),
                           const SizedBox(height: AppSpacing.xl),
                         ],
-                        if (recentlyAddedWithProgress.isNotEmpty) ...<Widget>[
+                        if (_filter != _HomeFilter.movies &&
+                            tvShows.isNotEmpty) ...<Widget>[
                           ContentRow(
-                            title: 'Recently Added',
-                            titles: recentlyAddedWithProgress,
+                            title: 'TV Shows',
+                            titles: tvShows,
                             posterWidth: posterWidth,
+                            onSeeAll: () =>
+                                _openBrowse(context, LibraryCategory.tvShows),
                           ),
                           const SizedBox(height: AppSpacing.xl),
                         ],
-                        if (movies.isNotEmpty) ...<Widget>[
+                        if (_filter != _HomeFilter.tvShows &&
+                            movies.isNotEmpty) ...<Widget>[
                           ContentRow(
                             title: 'Movies',
                             titles: movies,
@@ -242,13 +299,12 @@ class HomePage extends ConsumerWidget {
                           ),
                           const SizedBox(height: AppSpacing.xl),
                         ],
-                        if (tvShows.isNotEmpty) ...<Widget>[
+                        if (_filter == _HomeFilter.all &&
+                            recentlyAddedWithProgress.isNotEmpty) ...<Widget>[
                           ContentRow(
-                            title: 'TV Shows',
-                            titles: tvShows,
+                            title: 'Recently Added',
+                            titles: recentlyAddedWithProgress,
                             posterWidth: posterWidth,
-                            onSeeAll: () =>
-                                _openBrowse(context, LibraryCategory.tvShows),
                           ),
                           const SizedBox(height: AppSpacing.xl),
                         ],
@@ -338,6 +394,37 @@ class HomePage extends ConsumerWidget {
           ),
         ],
       ),
+    );
+  }
+}
+
+class _FilterPill extends StatelessWidget {
+  const _FilterPill({
+    required this.label,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return ChoiceChip(
+      label: Text(label),
+      selected: selected,
+      selectedColor: Colors.white,
+      backgroundColor: Colors.transparent,
+      side: BorderSide(
+        color: selected ? Colors.white : AppColors.secondaryText,
+        width: 0.8,
+      ),
+      labelStyle: AppTextStyles.caption.copyWith(
+        color: selected ? Colors.black : AppColors.primaryText,
+        fontWeight: FontWeight.w600,
+      ),
+      onSelected: (_) => onTap(),
     );
   }
 }

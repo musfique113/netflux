@@ -39,7 +39,10 @@ class ProfileSwitcherCard extends ConsumerWidget {
                   child: Text('Local Profiles', style: AppTextStyles.headline),
                 ),
                 TextButton.icon(
-                  onPressed: () => _showCreateDialog(context, ref),
+                  onPressed: () => showDialog<void>(
+                    context: context,
+                    builder: (_) => const _CreateProfileDialog(),
+                  ),
                   icon: const Icon(Icons.person_add, size: 18),
                   label: const Text('New Profile'),
                 ),
@@ -62,7 +65,10 @@ class ProfileSwitcherCard extends ConsumerWidget {
                     onTap: () => ref
                         .read(activeProfileIdProvider.notifier)
                         .select(profile.id),
-                    onLongPress: () => _showManageDialog(context, ref, profile),
+                    onLongPress: () => showDialog<void>(
+                      context: context,
+                      builder: (_) => _ManageProfileDialog(profile: profile),
+                    ),
                     child: Container(
                       padding: const EdgeInsets.symmetric(
                         horizontal: AppSpacing.md,
@@ -120,8 +126,11 @@ class ProfileSwitcherCard extends ConsumerWidget {
                               Icons.edit,
                               color: AppColors.secondaryText,
                             ),
-                            onPressed: () =>
-                                _showManageDialog(context, ref, profile),
+                            onPressed: () => showDialog<void>(
+                              context: context,
+                              builder: (_) =>
+                                  _ManageProfileDialog(profile: profile),
+                            ),
                           ),
                         ],
                       ),
@@ -143,141 +152,180 @@ class ProfileSwitcherCard extends ConsumerWidget {
       ),
     );
   }
+}
 
-  Future<void> _showCreateDialog(BuildContext context, WidgetRef ref) async {
-    final TextEditingController controller = TextEditingController();
-    int selectedColor = _profileColors.first;
-    await showDialog<void>(
-      context: context,
-      builder: (BuildContext context) {
-        return StatefulBuilder(
-          builder: (BuildContext context, StateSetter setState) {
-            return AlertDialog(
-              backgroundColor: AppColors.surface,
-              title: const Text(
-                'Create Profile',
-                style: AppTextStyles.headline,
-              ),
-              content: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: <Widget>[
-                  TextField(
-                    controller: controller,
-                    autofocus: true,
-                    decoration: const InputDecoration(
-                      labelText: 'Profile name',
-                    ),
-                  ),
-                  const SizedBox(height: AppSpacing.md),
-                  Wrap(
-                    spacing: AppSpacing.sm,
-                    children: _profileColors.map((int hex) {
-                      final bool active = hex == selectedColor;
-                      return GestureDetector(
-                        onTap: () => setState(() => selectedColor = hex),
-                        child: Container(
-                          width: 28,
-                          height: 28,
-                          decoration: BoxDecoration(
-                            color: Color(hex),
-                            shape: BoxShape.circle,
-                            border: Border.all(
-                              color: active ? Colors.white : Colors.transparent,
-                              width: 2,
-                            ),
-                          ),
-                        ),
-                      );
-                    }).toList(),
-                  ),
-                ],
-              ),
-              actions: <Widget>[
-                TextButton(
-                  onPressed: () => Navigator.of(context).pop(),
-                  child: const Text('Cancel'),
-                ),
-                ElevatedButton(
-                  onPressed: () async {
-                    final String name = controller.text.trim();
-                    if (name.isEmpty) return;
-                    final UserProfile created = await ref
-                        .read(profileRepositoryProvider)
-                        .createProfile(name, colorHex: selectedColor);
-                    ref.invalidate(profilesProvider);
-                    await ref
-                        .read(activeProfileIdProvider.notifier)
-                        .select(created.id);
-                    if (context.mounted) Navigator.of(context).pop();
-                  },
-                  child: const Text('Create'),
-                ),
-              ],
-            );
-          },
-        );
-      },
-    );
-    controller.dispose();
+class _CreateProfileDialog extends ConsumerStatefulWidget {
+  const _CreateProfileDialog();
+
+  @override
+  ConsumerState<_CreateProfileDialog> createState() =>
+      _CreateProfileDialogState();
+}
+
+class _CreateProfileDialogState extends ConsumerState<_CreateProfileDialog> {
+  final TextEditingController _controller = TextEditingController();
+  int _selectedColor = _profileColors.first;
+  bool _saving = false;
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
   }
 
-  Future<void> _showManageDialog(
-    BuildContext context,
-    WidgetRef ref,
-    UserProfile profile,
-  ) async {
-    final TextEditingController controller = TextEditingController(
-      text: profile.name,
+  Future<void> _submit() async {
+    if (_saving) return;
+    final String name = _controller.text.trim();
+    if (name.isEmpty) return;
+    setState(() => _saving = true);
+    final UserProfile created = await ref
+        .read(profileRepositoryProvider)
+        .createProfile(name, colorHex: _selectedColor);
+    ref.invalidate(profilesProvider);
+    await ref.read(activeProfileIdProvider.notifier).select(created.id);
+    if (mounted) Navigator.of(context).pop();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      backgroundColor: AppColors.surface,
+      title: const Text('Create Profile', style: AppTextStyles.headline),
+      content: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: <Widget>[
+            TextField(
+              controller: _controller,
+              autofocus: true,
+              textInputAction: TextInputAction.done,
+              onSubmitted: (_) => _submit(),
+              decoration: const InputDecoration(labelText: 'Profile name'),
+            ),
+            const SizedBox(height: AppSpacing.md),
+            Wrap(
+              spacing: AppSpacing.sm,
+              runSpacing: AppSpacing.sm,
+              children: _profileColors.map((int hex) {
+                final bool active = hex == _selectedColor;
+                return GestureDetector(
+                  onTap: () => setState(() => _selectedColor = hex),
+                  child: Container(
+                    width: 28,
+                    height: 28,
+                    decoration: BoxDecoration(
+                      color: Color(hex),
+                      shape: BoxShape.circle,
+                      border: Border.all(
+                        color: active ? Colors.white : Colors.transparent,
+                        width: 2,
+                      ),
+                    ),
+                  ),
+                );
+              }).toList(),
+            ),
+          ],
+        ),
+      ),
+      actions: <Widget>[
+        TextButton(
+          onPressed: _saving ? null : () => Navigator.of(context).pop(),
+          child: const Text('Cancel'),
+        ),
+        ElevatedButton(
+          onPressed: _saving ? null : _submit,
+          child: const Text('Create'),
+        ),
+      ],
     );
-    await showDialog<void>(
-      context: context,
-      builder: (BuildContext context) {
-        return AlertDialog(
-          backgroundColor: AppColors.surface,
-          title: Text('Manage ${profile.name}', style: AppTextStyles.headline),
-          content: TextField(
-            controller: controller,
-            decoration: const InputDecoration(labelText: 'Profile name'),
+  }
+}
+
+class _ManageProfileDialog extends ConsumerStatefulWidget {
+  const _ManageProfileDialog({required this.profile});
+
+  final UserProfile profile;
+
+  @override
+  ConsumerState<_ManageProfileDialog> createState() =>
+      _ManageProfileDialogState();
+}
+
+class _ManageProfileDialogState extends ConsumerState<_ManageProfileDialog> {
+  late final TextEditingController _controller;
+  bool _saving = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = TextEditingController(text: widget.profile.name);
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      backgroundColor: AppColors.surface,
+      title: Text(
+        'Manage ${widget.profile.name}',
+        style: AppTextStyles.headline,
+      ),
+      content: SingleChildScrollView(
+        child: TextField(
+          controller: _controller,
+          decoration: const InputDecoration(labelText: 'Profile name'),
+        ),
+      ),
+      actions: <Widget>[
+        if (!widget.profile.isDefault && widget.profile.id != 1)
+          TextButton(
+            onPressed: _saving
+                ? null
+                : () async {
+                    setState(() => _saving = true);
+                    final int active = ref.read(activeProfileIdProvider);
+                    await ref
+                        .read(profileRepositoryProvider)
+                        .deleteProfile(widget.profile.id);
+                    if (active == widget.profile.id) {
+                      await ref
+                          .read(activeProfileIdProvider.notifier)
+                          .select(1);
+                    }
+                    ref.invalidate(profilesProvider);
+                    if (context.mounted) Navigator.of(context).pop();
+                  },
+            child: const Text(
+              'Delete',
+              style: TextStyle(color: AppColors.accent),
+            ),
           ),
-          actions: <Widget>[
-            if (!profile.isDefault && profile.id != 1)
-              TextButton(
-                onPressed: () async {
-                  final int active = ref.read(activeProfileIdProvider);
+        TextButton(
+          onPressed: _saving ? null : () => Navigator.of(context).pop(),
+          child: const Text('Cancel'),
+        ),
+        ElevatedButton(
+          onPressed: _saving
+              ? null
+              : () async {
+                  final String nextName = _controller.text.trim();
+                  if (nextName.isEmpty) return;
+                  setState(() => _saving = true);
                   await ref
                       .read(profileRepositoryProvider)
-                      .deleteProfile(profile.id);
-                  if (active == profile.id) {
-                    await ref.read(activeProfileIdProvider.notifier).select(1);
-                  }
+                      .renameProfile(widget.profile.id, nextName);
                   ref.invalidate(profilesProvider);
                   if (context.mounted) Navigator.of(context).pop();
                 },
-                child: const Text(
-                  'Delete',
-                  style: TextStyle(color: AppColors.accent),
-                ),
-              ),
-            TextButton(
-              onPressed: () => Navigator.of(context).pop(),
-              child: const Text('Cancel'),
-            ),
-            ElevatedButton(
-              onPressed: () async {
-                final String nextName = controller.text.trim();
-                if (nextName.isEmpty) return;
-                await ref
-                    .read(profileRepositoryProvider)
-                    .renameProfile(profile.id, nextName);
-                ref.invalidate(profilesProvider);
-                if (context.mounted) Navigator.of(context).pop();
-              },
-              child: const Text('Save'),
-            ),
-          ],
-        );
-      },
+          child: const Text('Save'),
+        ),
+      ],
     );
-    controller.dispose();
   }
 }

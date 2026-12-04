@@ -26,32 +26,72 @@ class _PosterCardState extends State<PosterCard> {
 
   Color get _fallbackColor => Color(title.posterColor ?? 0xFF2A2A2A);
 
+  Widget _placeholderArtwork() {
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: <Color>[
+            _fallbackColor.withValues(alpha: 0.72),
+            AppColors.card,
+            AppColors.background,
+          ],
+        ),
+      ),
+      child: Stack(
+        fit: StackFit.expand,
+        children: <Widget>[
+          const Align(
+            alignment: Alignment.topCenter,
+            child: SizedBox(
+              height: 3,
+              width: double.infinity,
+              child: ColoredBox(color: AppColors.accent),
+            ),
+          ),
+          Center(
+            child: Icon(
+              title.mediaType == MediaType.tv
+                  ? Icons.live_tv_outlined
+                  : Icons.movie_creation_outlined,
+              size: 40,
+              color: Colors.white.withValues(alpha: 0.22),
+            ),
+          ),
+          Positioned(
+            left: 0,
+            right: 0,
+            bottom: 0,
+            height: 64,
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: <Color>[
+                    Colors.transparent,
+                    Colors.black.withValues(alpha: 0.85),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   Widget _artwork() {
     final String? posterUrl = title.posterUrl;
     if (posterUrl == null) {
-      return Container(
-        color: _fallbackColor,
-        child: Center(
-          child: Text(
-            title.title.isEmpty ? '?' : title.title[0],
-            style: AppTextStyles.posterInitial,
-          ),
-        ),
-      );
+      return _placeholderArtwork();
     }
     return CachedNetworkImage(
       imageUrl: posterUrl,
       fit: BoxFit.cover,
       placeholder: (_, _) => Container(color: _fallbackColor),
-      errorWidget: (_, _, _) => Container(
-        color: _fallbackColor,
-        child: Center(
-          child: Text(
-            title.title.isEmpty ? '?' : title.title[0],
-            style: AppTextStyles.posterInitial,
-          ),
-        ),
-      ),
+      errorWidget: (_, _, _) => _placeholderArtwork(),
     );
   }
 
@@ -153,7 +193,14 @@ class _PosterCardState extends State<PosterCard> {
                   overflow: TextOverflow.ellipsis,
                 ),
                 Text(
-                  '${title.year ?? ''} · ${title.typeLabel}',
+                  <String>[
+                    if (title.year != null) '${title.year}',
+                    if (title.mediaType == MediaType.tv &&
+                        (title.seasonCount ?? 0) > 0)
+                      '${title.seasonCount} ${title.seasonCount == 1 ? 'Season' : 'Seasons'}'
+                    else
+                      title.typeLabel,
+                  ].join(' · '),
                   style: AppTextStyles.caption,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,

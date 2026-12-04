@@ -288,7 +288,7 @@ int? _extractSeasonFromFolder(String? folderName) {
   if (folderName == null || folderName.trim().isEmpty) return null;
   final String norm = _normalize(folderName);
   final RegExpMatch? match = RegExp(
-    r'^(?:season|series|staffel|s)\s*0*(\d{1,2})$',
+    r'^(?:season|series|staffel|s)\s*0*(\d{1,3})$',
     caseSensitive: false,
   ).firstMatch(norm);
   if (match != null) {
@@ -384,9 +384,9 @@ ParsedFilename parseFilename(
   final String? resolution = _findResolution(quality);
   final int? part = _extractPart(normalized);
 
-  // 1. Standard TV episode markers: S01E02, S01E01E02, S01E01-E02, 1x02
+  // 1. Standard TV episode markers: S01E02, S1EP1, S1 EP2, S01E01E02, S01E01-E02, 1x02
   final RegExp episodePattern = RegExp(
-    r'\b[Ss](\d{1,2})[\s._-]*[Ee](\d{1,3})(?:[\s._-]*[Ee-](\d{1,3}))?\b|\b(\d{1,2})x(\d{1,3})\b',
+    r'\b[Ss](\d{1,3})[\s._-]*(?:[Ee][Pp]?|[Ee]pisode)[\s._-]*(\d{1,3})(?:[\s._-]*(?:[Ee][Pp]?|-)[\s._-]*(\d{1,3}))?\b|\b(\d{1,3})x(\d{1,3})\b',
   );
   final RegExpMatch? episodeMatch = episodePattern.firstMatch(normalized);
   if (episodeMatch != null) {
@@ -430,7 +430,7 @@ ParsedFilename parseFilename(
 
   // 2. "Season X Episode Y" form
   final RegExp verboseEpisode = RegExp(
-    r'\bSeason\s*0*(\d{1,2})\s+Episode\s*0*(\d{1,3})\b',
+    r'\bSeason\s*0*(\d{1,3})\s+Episode\s*0*(\d{1,3})\b',
     caseSensitive: false,
   );
   final RegExpMatch? verboseMatch = verboseEpisode.firstMatch(normalized);
@@ -459,12 +459,14 @@ ParsedFilename parseFilename(
     );
   }
 
-  // 3. Season folder context (e.g., "Breaking Bad/Season 01/02 - Cat's in the Bag.mkv" or "E02.mkv")
+  // 3. Season folder context (e.g., "Breaking Bad/Season 01/02 - Cat's in the Bag.mkv", "Show/S32/ep2.mkv")
   final int? parentSeason = _extractSeasonFromFolder(parentFolder);
   if (parentSeason != null) {
-    final RegExpMatch? epOnly = RegExp(
-      r'^(?:[Ee](?:p(?:isode)?)?\s*)?0*(\d{1,3})\b',
-    ).firstMatch(normalized);
+    final RegExpMatch? epOnly =
+        RegExp(r'^(?:(?:[Ee][Pp](?:isode)?|[Ee])\s*)?0*(\d{1,3})\b')
+            .firstMatch(normalized) ??
+        RegExp(r'\b(?:[Ee][Pp](?:isode)?|[Ee])\s*0*(\d{1,3})\b')
+            .firstMatch(normalized);
     if (epOnly != null) {
       final int episode = int.parse(epOnly.group(1)!);
       final String showCandidate = grandParentFolder != null
@@ -486,6 +488,49 @@ ParsedFilename parseFilename(
         isAmbiguous: ambiguous,
       );
     }
+    final String showCandidate = grandParentFolder != null
+        ? _cleanTitlePrefix(grandParentFolder)
+        : '';
+    if (showCandidate.isNotEmpty) {
+      return ParsedFilename(
+        title: showCandidate,
+        normalizedTitle: showCandidate.toLowerCase(),
+        isTv: true,
+        classification: MediaClassification.episode,
+        season: parentSeason,
+        quality: quality,
+        resolution: resolution,
+        confidence: 0.72,
+      );
+    }
+  }
+
+  // 3b. Episode-only marker with folder context (e.g. "Show/ep2.mkv", "Show Episode 03.mkv")
+  final RegExpMatch? bareEpMatch = RegExp(
+    r'\b(?:[Ee][Pp](?:isode)?)\s*0*(\d{1,3})\b',
+  ).firstMatch(normalized);
+  if (bareEpMatch != null) {
+    final String prefix = normalized.substring(0, bareEpMatch.start).trim();
+    String title = _cleanTitlePrefix(prefix);
+    if (title.isEmpty && parentFolder != null) {
+      title = _cleanTitlePrefix(parentFolder);
+    }
+    final int episode = int.parse(bareEpMatch.group(1)!);
+    final bool ambiguous = title.isEmpty;
+    return ParsedFilename(
+      title: title,
+      normalizedTitle: title.toLowerCase(),
+      isTv: true,
+      classification: ambiguous
+          ? MediaClassification.unknown
+          : MediaClassification.episode,
+      season: 1,
+      episode: episode,
+      quality: quality,
+      resolution: resolution,
+      confidence: ambiguous ? 0.35 : 0.80,
+      isAmbiguous: ambiguous,
+    );
   }
 
   // 4. Movie with release year (e.g., "The Matrix (1999) 1080p")

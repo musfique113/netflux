@@ -9,6 +9,7 @@ import '../../domain/utils/match_evaluator.dart';
 import '../datasources/library_local_datasource.dart';
 import '../datasources/tmdb_remote_datasource.dart';
 import '../models/tmdb_models.dart';
+import 'local_library_organizer.dart';
 
 class ScanProgress {
   const ScanProgress({
@@ -177,13 +178,20 @@ class MediaScannerService {
                 enrichedTitleIds,
               );
             }
+            if (next.titleId == null) {
+              next = await LocalLibraryOrganizer.groupLocally(
+                _database,
+                next,
+                parsed,
+              );
+            }
             await _database.updateMediaFile(next);
             updated++;
             if (next.matchStatus == MatchStatus.autoMatched) {
               autoMatched++;
             } else if (next.matchStatus == MatchStatus.needsReview) {
               needsReview++;
-            } else if (next.titleId == null) {
+            } else if (next.matchStatus == MatchStatus.unmatched) {
               unmatched++;
             }
           }
@@ -233,13 +241,20 @@ class MediaScannerService {
                 enrichedTitleIds,
               );
             }
-            await _database.insertMediaFile(fresh);
+            fresh = await _database.insertMediaFile(fresh);
+            if (fresh.titleId == null) {
+              fresh = await LocalLibraryOrganizer.groupLocally(
+                _database,
+                fresh,
+                parsed,
+              );
+            }
             added++;
             if (fresh.matchStatus == MatchStatus.autoMatched) {
               autoMatched++;
             } else if (fresh.matchStatus == MatchStatus.needsReview) {
               needsReview++;
-            } else if (fresh.titleId == null) {
+            } else if (fresh.matchStatus == MatchStatus.unmatched) {
               unmatched++;
             }
           }

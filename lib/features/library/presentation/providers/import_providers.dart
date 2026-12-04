@@ -6,6 +6,7 @@ import 'package:path/path.dart' as p;
 
 import '../../data/datasources/library_local_datasource.dart';
 import '../../data/datasources/tmdb_remote_datasource.dart';
+import '../../data/services/local_library_organizer.dart';
 import '../../data/services/media_scanner_service.dart';
 import '../../domain/entities/media_file.dart';
 import '../../domain/entities/media_source.dart';
@@ -107,6 +108,9 @@ class ImportNotifier extends Notifier<ImportState> {
   Future<void> loadExisting() async {
     try {
       final LibraryDatabase db = ref.read(libraryDatabaseProvider);
+      final int organized = await LocalLibraryOrganizer.organizeUnlinkedFiles(
+        db,
+      );
       final List<MediaFile> files = await ref
           .read(libraryRepositoryProvider)
           .getMediaFiles();
@@ -124,7 +128,9 @@ class ImportNotifier extends Notifier<ImportState> {
               (MediaFile file) => ImportedFileEntry(
                 file: file,
                 parsed: parseMediaPath(file.relativePath ?? file.fileName),
-                matched: file.titleId != null,
+                matched:
+                    file.matchStatus == MatchStatus.autoMatched ||
+                    file.matchStatus == MatchStatus.manualMatched,
                 matchedTitle: file.titleId == null
                     ? null
                     : byDbId[file.titleId],
@@ -132,6 +138,10 @@ class ImportNotifier extends Notifier<ImportState> {
             )
             .toList(),
       );
+      if (organized > 0) {
+        ref.invalidate(libraryTitlesProvider);
+        ref.invalidate(allMediaFilesProvider);
+      }
     } catch (_) {
       state = const ImportState();
     }
@@ -453,6 +463,13 @@ class ImportNotifier extends Notifier<ImportState> {
         }
       } else {
         unmatched++;
+      }
+
+      if (!matched && saved.titleId == null) {
+        saved = await LocalLibraryOrganizer.groupLocally(db, saved, parsed);
+        if (saved.titleId != null) {
+          matchedTitle = await db.titleById(saved.titleId!);
+        }
       }
 
       entries.insert(
