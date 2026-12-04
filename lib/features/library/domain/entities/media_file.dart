@@ -21,6 +21,20 @@ class MediaFile {
   final int? episode;
   final DateTime createdAt;
 
+  MediaFile copyWith({int? titleId}) {
+    return MediaFile(
+      id: id,
+      titleId: titleId ?? this.titleId,
+      filePath: filePath,
+      fileName: fileName,
+      sizeBytes: sizeBytes,
+      quality: quality,
+      season: season,
+      episode: episode,
+      createdAt: createdAt,
+    );
+  }
+
   String get displayName => fileName;
 
   String get sizeLabel {

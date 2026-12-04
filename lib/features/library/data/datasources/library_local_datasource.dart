@@ -1,0 +1,197 @@
+import 'dart:convert';
+
+import 'package:drift/drift.dart';
+import 'package:drift_flutter/drift_flutter.dart';
+
+import '../../domain/entities/media_file.dart';
+import '../../domain/entities/media_title.dart';
+
+part 'library_local_datasource.g.dart';
+
+class Titles extends Table {
+  IntColumn get id => integer().autoIncrement()();
+
+  IntColumn get tmdbId => integer().nullable()();
+
+  TextColumn get mediaType => text()();
+
+  TextColumn get title => text()();
+
+  TextColumn get overview => text().nullable()();
+
+  TextColumn get posterUrl => text().nullable()();
+
+  TextColumn get backdropUrl => text().nullable()();
+
+  TextColumn get releaseDate => text().nullable()();
+
+  RealColumn get voteAverage => real().withDefault(const Constant(0))();
+
+  TextColumn get genres => text().withDefault(const Constant('[]'))();
+}
+
+@DataClassName('DbMediaFile')
+class MediaFiles extends Table {
+  IntColumn get id => integer().autoIncrement()();
+
+  IntColumn get titleId => integer().nullable().references(Titles, #id)();
+
+  TextColumn get filePath => text()();
+
+  TextColumn get fileName => text()();
+
+  IntColumn get sizeBytes => integer().withDefault(const Constant(0))();
+
+  TextColumn get quality => text().nullable()();
+
+  IntColumn get season => integer().nullable()();
+
+  IntColumn get episode => integer().nullable()();
+
+  DateTimeColumn get createdAt =>
+      dateTime().withDefault(currentDateAndTime)();
+}
+
+MediaTitle _rowToTitle(Title row) {
+  final List<dynamic> genreJson =
+      jsonDecode(row.genres) as List<dynamic>? ?? <dynamic>[];
+  final List<String> genres =
+      genreJson.map((dynamic g) => g.toString()).toList();
+  final String? releaseDate = row.releaseDate;
+  final int? year = releaseDate != null && releaseDate.length >= 4
+      ? int.tryParse(releaseDate.substring(0, 4))
+      : null;
+  return MediaTitle(
+    id: 'db:${row.id}',
+    dbId: row.id,
+    tmdbId: row.tmdbId,
+    mediaType:
+        row.mediaType == 'tv' ? MediaType.tv : MediaType.movie,
+    title: row.title,
+    year: year,
+    genre: genres.isEmpty ? '' : genres.first,
+    genres: genres,
+    rating: row.voteAverage,
+    overview: row.overview ?? '',
+    posterUrl: row.posterUrl,
+    backdropUrl: row.backdropUrl,
+  );
+}
+
+MediaFile _rowToFile(DbMediaFile row) {
+  return MediaFile(
+    id: row.id,
+    titleId: row.titleId,
+    filePath: row.filePath,
+    fileName: row.fileName,
+    sizeBytes: row.sizeBytes,
+    quality: row.quality,
+    season: row.season,
+    episode: row.episode,
+    createdAt: row.createdAt,
+  );
+}
+
+@DriftDatabase(tables: <Type>[Titles, MediaFiles])
+class LibraryDatabase extends _$LibraryDatabase {
+  LibraryDatabase() : super(driftDatabase(name: 'netflux-library'));
+
+  LibraryDatabase.forTesting(super.executor);
+
+  @override
+  int get schemaVersion => 1;
+
+  Future<List<MediaTitle>> allTitles() async {
+    final List<Title> rows =
+        await (select(titles)..orderBy(<OrderClauseGenerator<Titles>>[
+              (Titles t) => OrderingTerm.desc(t.id),
+            ])).get();
+    return rows.map(_rowToTitle).toList();
+  }
+
+  Future<MediaTitle?> titleByTmdb(int tmdbId, String mediaType) async {
+    final Title? row = await (select(titles)
+          ..where(
+            (Titles t) =>
+                t.tmdbId.equals(tmdbId) & t.mediaType.equals(mediaType),
+          )
+          ..limit(1))
+        .getSingleOrNull();
+    return row == null ? null : _rowToTitle(row);
+  }
+
+  Future<MediaTitle> upsertTitle(MediaTitle title) async {
+    final TitlesCompanion companion = TitlesCompanion(
+      tmdbId: Value<int?>(title.tmdbId),
+      mediaType: Value<String>(
+        title.mediaType == MediaType.tv ? 'tv' : 'movie',
+      ),
+      title: Value<String>(title.title),
+      overview: Value<String?>(title.overview),
+      posterUrl: Value<String?>(title.posterUrl),
+      backdropUrl: Value<String?>(title.backdropUrl),
+      releaseDate: Value<String?>(title.year?.toString()),
+      voteAverage: Value<double>(title.rating),
+      genres: Value<String>(jsonEncode(title.genres)),
+    );
+    if (title.tmdbId != null) {
+      final MediaTitle? existing = await titleByTmdb(
+        title.tmdbId!,
+        title.mediaType == MediaType.tv ? 'tv' : 'movie',
+      );
+      if (existing != null && existing.dbId != null) {
+        await (update(titles)..where((Titles t) => t.id.equals(existing.dbId!)))
+            .write(companion);
+        final MediaTitle? updated = await titleByTmdb(
+          title.tmdbId!,
+          title.mediaType == MediaType.tv ? 'tv' : 'movie',
+        );
+        return updated ?? title;
+      }
+    }
+    final int id = await into(titles).insert(companion);
+    final Title row =
+        await (select(titles)..where((Titles t) => t.id.equals(id)))
+            .getSingle();
+    return _rowToTitle(row);
+  }
+
+  Future<MediaFile> insertMediaFile(MediaFile file) async {
+    final int id = await into(mediaFiles).insert(
+      MediaFilesCompanion(
+        titleId: Value<int?>(file.titleId),
+        filePath: Value<String>(file.filePath),
+        fileName: Value<String>(file.fileName),
+        sizeBytes: Value<int>(file.sizeBytes),
+        quality: Value<String?>(file.quality),
+        season: Value<int?>(file.season),
+        episode: Value<int?>(file.episode),
+        createdAt: Value<DateTime>(file.createdAt),
+      ),
+    );
+    final DbMediaFile row = await (select(mediaFiles)
+          ..where((MediaFiles f) => f.id.equals(id)))
+        .getSingle();
+    return _rowToFile(row);
+  }
+
+  Future<List<MediaFile>> allMediaFiles() async {
+    final List<DbMediaFile> rows =
+        await (select(mediaFiles)..orderBy(<OrderClauseGenerator<MediaFiles>>[
+              (MediaFiles f) => OrderingTerm.desc(f.id),
+            ])).get();
+    return rows.map(_rowToFile).toList();
+  }
+
+  Future<List<MediaFile>> unmatchedMediaFiles() async {
+    final List<DbMediaFile> rows = await (select(mediaFiles)
+          ..where((MediaFiles f) => f.titleId.isNull()))
+        .get();
+    return rows.map(_rowToFile).toList();
+  }
+
+  Future<void> linkFile(int fileId, int titleId) async {
+    await (update(mediaFiles)..where((MediaFiles f) => f.id.equals(fileId)))
+        .write(MediaFilesCompanion(titleId: Value<int?>(titleId)));
+  }
+}

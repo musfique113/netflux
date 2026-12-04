@@ -6,6 +6,7 @@ class MediaTitle {
     required this.title,
     required this.mediaType,
     this.tmdbId,
+    this.dbId,
     this.year,
     this.genre = '',
     this.genres = const <String>[],
@@ -23,6 +24,7 @@ class MediaTitle {
 
   final String id;
   final int? tmdbId;
+  final int? dbId;
   final MediaType mediaType;
   final String title;
   final int? year;
