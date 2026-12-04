@@ -8,11 +8,13 @@ import '../../../library/domain/entities/media_file.dart';
 import '../../../library/domain/entities/media_title.dart';
 import '../../../library/presentation/providers/library_providers.dart';
 import '../../domain/entities/continue_watching_item.dart';
+import '../../domain/entities/history_item.dart';
 import '../../domain/entities/playback_progress.dart';
 import '../../domain/entities/playback_state.dart';
 import '../../domain/entities/track_info.dart';
 import '../../domain/services/player_service.dart';
 import '../../domain/usecases/get_continue_watching.dart';
+import '../../domain/usecases/get_playback_history.dart';
 import '../../domain/usecases/get_playback_progress.dart';
 import '../../domain/usecases/save_playback_progress.dart';
 import '../../data/repositories/playback_repository_impl.dart';
@@ -60,6 +62,32 @@ final Provider<GetContinueWatching> getContinueWatchingProvider =
     ref.watch(libraryRepositoryProvider),
   ),
 );
+
+final Provider<GetPlaybackHistory> getPlaybackHistoryProvider =
+    Provider<GetPlaybackHistory>(
+  (Ref ref) => GetPlaybackHistory(
+    ref.watch(playbackRepositoryProvider),
+    ref.watch(libraryRepositoryProvider),
+  ),
+);
+
+final Provider<GetAllProgress> getAllProgressProvider =
+    Provider<GetAllProgress>(
+  (Ref ref) => GetAllProgress(ref.watch(playbackRepositoryProvider)),
+);
+
+final FutureProvider<List<HistoryItem>> playbackHistoryProvider =
+    FutureProvider<List<HistoryItem>>((Ref ref) async {
+  final GetPlaybackHistory getHistory =
+      ref.watch(getPlaybackHistoryProvider);
+  return getHistory();
+});
+
+final FutureProvider<Map<int, PlaybackProgress>> allProgressProvider =
+    FutureProvider<Map<int, PlaybackProgress>>((Ref ref) async {
+  final GetAllProgress getAllProgress = ref.watch(getAllProgressProvider);
+  return getAllProgress();
+});
 
 final FutureProvider<List<ContinueWatchingItem>> continueWatchingProvider =
     FutureProvider<List<ContinueWatchingItem>>((Ref ref) async {

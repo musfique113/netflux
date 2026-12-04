@@ -20,6 +20,10 @@ class PlaybackRepositoryImpl implements PlaybackRepository {
       _database.inProgressRows();
 
   @override
+  Future<List<PlaybackProgress>> allProgress() =>
+      _database.allProgressRows();
+
+  @override
   Future<void> clearProgress(int mediaFileId) =>
       _database.deleteProgress(mediaFileId);
 }

@@ -267,8 +267,18 @@ class LibraryDatabase extends _$LibraryDatabase {
     return row == null ? null : _rowToProgress(row);
   }
 
-  Future<List<PlaybackProgress>> inProgressRows() async {
+  Future<List<PlaybackProgress>> allProgressRows() async {
     final List<DbPlaybackProgress> rows =
+        await (select(playbackProgressRows)
+              ..orderBy(<OrderClauseGenerator<PlaybackProgressRows>>[
+                (PlaybackProgressRows t) =>
+                    OrderingTerm.desc(t.updatedAt),
+              ]))
+            .get();
+    return rows.map(_rowToProgress).toList();
+  }
+
+  Future<List<PlaybackProgress>> inProgressRows() async {    final List<DbPlaybackProgress> rows =
         await (select(playbackProgressRows)
               ..where(
                 (PlaybackProgressRows t) =>

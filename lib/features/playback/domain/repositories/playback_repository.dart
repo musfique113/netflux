@@ -7,5 +7,7 @@ abstract class PlaybackRepository {
 
   Future<List<PlaybackProgress>> inProgress();
 
+  Future<List<PlaybackProgress>> allProgress();
+
   Future<void> clearProgress(int mediaFileId);
 }

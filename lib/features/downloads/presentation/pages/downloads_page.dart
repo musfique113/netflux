@@ -7,6 +7,7 @@ import '../../../../core/theme/app_text_styles.dart';
 import '../../../../core/widgets/empty_state.dart';
 import '../../../library/presentation/providers/import_providers.dart';
 import '../../../library/presentation/widgets/manual_match_dialog.dart';
+import '../../../history/presentation/pages/history_page.dart';
 import '../../../playback/presentation/pages/player_page.dart';
 
 class DownloadsPage extends ConsumerStatefulWidget {
@@ -29,7 +30,22 @@ class _DownloadsPageState extends ConsumerState<DownloadsPage> {
   Widget build(BuildContext context) {
     final ImportState importState = ref.watch(importProvider);
     return Scaffold(
-      appBar: AppBar(title: const Text('Downloads')),
+      appBar: AppBar(
+        title: const Text('Downloads'),
+        actions: <Widget>[
+          IconButton(
+            icon: const Icon(Icons.history),
+            tooltip: 'Playback history',
+            onPressed: () {
+              Navigator.of(context).push(
+                MaterialPageRoute<void>(
+                  builder: (BuildContext context) => const HistoryPage(),
+                ),
+              );
+            },
+          ),
+        ],
+      ),
       body: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: <Widget>[

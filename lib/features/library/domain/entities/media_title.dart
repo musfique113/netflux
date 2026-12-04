@@ -17,6 +17,7 @@ class MediaTitle {
     this.backdropUrl,
     this.posterColor,
     this.progress,
+    this.completed = false,
     this.cast = const <String>[],
     this.runtimeMinutes,
     this.seasonCount,
@@ -37,6 +38,7 @@ class MediaTitle {
   final String? backdropUrl;
   final int? posterColor;
   final double? progress;
+  final bool completed;
   final List<String> cast;
   final int? runtimeMinutes;
   final int? seasonCount;
@@ -44,4 +46,28 @@ class MediaTitle {
   String get typeLabel => mediaType == MediaType.movie ? 'Movie' : 'Series';
 
   bool get hasArtwork => posterUrl != null || backdropUrl != null;
+
+  MediaTitle copyWith({double? progress, bool? completed}) {
+    return MediaTitle(
+      id: id,
+      tmdbId: tmdbId,
+      dbId: dbId,
+      mediaType: mediaType,
+      title: title,
+      year: year,
+      genre: genre,
+      genres: genres,
+      durationLabel: durationLabel,
+      rating: rating,
+      overview: overview,
+      posterUrl: posterUrl,
+      backdropUrl: backdropUrl,
+      posterColor: posterColor,
+      progress: progress ?? this.progress,
+      completed: completed ?? this.completed,
+      cast: cast,
+      runtimeMinutes: runtimeMinutes,
+      seasonCount: seasonCount,
+    );
+  }
 }

@@ -6,6 +6,7 @@ import '../../../library/data/models/demo_title_mapper.dart';
 import '../../../library/domain/entities/media_title.dart';
 import '../../../library/presentation/providers/library_providers.dart';
 import '../../../playback/domain/entities/continue_watching_item.dart';
+import '../../../playback/domain/entities/history_item.dart';
 import '../../../playback/presentation/pages/player_page.dart';
 import '../../../playback/presentation/providers/player_providers.dart';
 import '../../../watchlist/domain/entities/watchlist_entry.dart';
@@ -38,6 +39,9 @@ class HomePage extends ConsumerWidget {
     final List<MediaTitle> library = libraryAsync.value ?? <MediaTitle>[];
     final List<ContinueWatchingItem> continueWatching =
         ref.watch(continueWatchingProvider).value ?? <ContinueWatchingItem>[];
+    final List<HistoryItem> history =
+        ref.watch(playbackHistoryProvider).value ?? <HistoryItem>[];
+    final List<MediaTitle> recentlyWatched = _recentlyWatchedTitles(history);
     final List<MediaTitle> myList = (ref.watch(watchlistProvider).value ??
             <WatchlistEntry>[])
         .map((WatchlistEntry entry) => entry.toMediaTitle())
@@ -69,6 +73,13 @@ class HomePage extends ConsumerWidget {
               ],
               if (continueWatching.isNotEmpty) ...<Widget>[
                 _ContinueWatchingRow(items: continueWatching),
+                const SizedBox(height: AppSpacing.xl),
+              ],
+              if (recentlyWatched.isNotEmpty) ...<Widget>[
+                ContentRow(
+                  title: 'Recently Watched',
+                  titles: recentlyWatched,
+                ),
                 const SizedBox(height: AppSpacing.xl),
               ],
               if (myList.isEmpty)
@@ -121,8 +132,32 @@ class HomePage extends ConsumerWidget {
   }
 }
 
-class _ContinueWatchingRow extends StatelessWidget {
-  const _ContinueWatchingRow({required this.items});
+List<MediaTitle> _recentlyWatchedTitles(List<HistoryItem> history) {
+  final List<MediaTitle> titles = <MediaTitle>[];
+  final Set<String> seen = <String>{};
+  for (final HistoryItem item in history) {
+    final MediaTitle? title = item.title;
+    if (title == null) {
+      continue;
+    }
+    final String key = 'db:${title.dbId}';
+    if (!seen.add(key)) {
+      continue;
+    }
+    titles.add(
+      title.copyWith(
+        progress: item.progress.fraction,
+        completed: item.progress.completed,
+      ),
+    );
+    if (titles.length >= 10) {
+      break;
+    }
+  }
+  return titles;
+}
+
+class _ContinueWatchingRow extends StatelessWidget {  const _ContinueWatchingRow({required this.items});
 
   final List<ContinueWatchingItem> items;
 
