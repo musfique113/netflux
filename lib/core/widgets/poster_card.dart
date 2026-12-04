@@ -6,6 +6,7 @@ import '../../../features/library/domain/entities/media_title.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_spacing.dart';
 import '../theme/app_text_styles.dart';
+import 'shimmer_loading.dart';
 import 'title_details_sheet.dart';
 
 class PosterCard extends StatefulWidget {
@@ -90,7 +91,11 @@ class _PosterCardState extends State<PosterCard> {
     return CachedNetworkImage(
       imageUrl: posterUrl,
       fit: BoxFit.cover,
-      placeholder: (_, _) => Container(color: _fallbackColor),
+      placeholder: (_, _) => const ShimmerBlock(
+        width: double.infinity,
+        height: double.infinity,
+        radius: 0,
+      ),
       errorWidget: (_, _, _) => _placeholderArtwork(),
     );
   }

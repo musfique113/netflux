@@ -21,6 +21,7 @@ import '../theme/app_colors.dart';
 import '../theme/app_spacing.dart';
 import '../theme/app_text_styles.dart';
 import '../utils/date_format.dart';
+import 'shimmer_loading.dart';
 
 /// Opens a full-screen Netflix-style title/show page (or [TvDetailsPage] on TV).
 Future<void> showTitleDetails(BuildContext context, MediaTitle title) {
@@ -652,12 +653,7 @@ class _LocalFirstSeasonsSectionState
           ],
         );
       },
-      loading: () => const Center(
-        child: Padding(
-          padding: EdgeInsets.all(AppSpacing.md),
-          child: CircularProgressIndicator(),
-        ),
-      ),
+      loading: () => const ShimmerSeasonsSkeleton(),
       error: (_, _) => const SizedBox.shrink(),
     );
   }
@@ -729,12 +725,7 @@ class _EpisodeList extends ConsumerWidget {
           }).toList(),
         );
       },
-      loading: () => const Center(
-        child: Padding(
-          padding: EdgeInsets.all(AppSpacing.md),
-          child: CircularProgressIndicator(),
-        ),
-      ),
+      loading: () => const ShimmerSeasonsSkeleton(),
       error: (_, _) => const SizedBox.shrink(),
     );
   }

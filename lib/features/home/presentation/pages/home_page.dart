@@ -14,6 +14,7 @@ import '../../../../core/widgets/empty_state.dart';
 import '../../../../core/widgets/hero_banner.dart';
 import '../../../../core/widgets/poster_card.dart';
 import '../../../../core/widgets/section_header.dart';
+import '../../../../core/widgets/shimmer_loading.dart';
 import '../../../../core/widgets/upcoming_row.dart';
 import '../../../library/domain/entities/media_title.dart';
 import '../../../library/domain/entities/upcoming_item.dart';
@@ -201,10 +202,7 @@ class _HomePageState extends ConsumerState<HomePage> {
                     },
                   )
                 else if (featuredAsync.isLoading)
-                  const Padding(
-                    padding: EdgeInsets.all(AppSpacing.xl),
-                    child: Center(child: CircularProgressIndicator()),
-                  )
+                  ShimmerHeroSkeleton(heroHeight: heroHeightFor(breakpoint))
                 else
                   Padding(
                     padding: EdgeInsets.only(

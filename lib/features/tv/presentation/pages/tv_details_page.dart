@@ -6,6 +6,7 @@ import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/theme/app_text_styles.dart';
 import '../../../../core/utils/date_format.dart';
+import '../../../../core/widgets/shimmer_loading.dart';
 import '../../../library/domain/entities/media_file.dart';
 import '../../../library/domain/entities/media_title.dart';
 import '../../../library/domain/entities/show_episode_item.dart';
@@ -370,19 +371,7 @@ class _TvSeasonsSectionState extends ConsumerState<_TvSeasonsSection> {
           ],
         );
       },
-      loading: () => const SizedBox(
-        height: 24,
-        child: Center(
-          child: SizedBox(
-            width: 20,
-            height: 20,
-            child: CircularProgressIndicator(
-              strokeWidth: 2,
-              color: AppColors.accent,
-            ),
-          ),
-        ),
-      ),
+      loading: () => const ShimmerSeasonsSkeleton(),
       error: (_, _) => const SizedBox.shrink(),
     );
   }
@@ -527,19 +516,7 @@ class _TvEpisodeList extends ConsumerWidget {
           }).toList(),
         );
       },
-      loading: () => const SizedBox(
-        height: 24,
-        child: Center(
-          child: SizedBox(
-            width: 20,
-            height: 20,
-            child: CircularProgressIndicator(
-              strokeWidth: 2,
-              color: AppColors.accent,
-            ),
-          ),
-        ),
-      ),
+      loading: () => const ShimmerSeasonsSkeleton(),
       error: (_, _) => const Text(
         'Episodes could not be loaded.',
         style: AppTextStyles.bodySecondary,

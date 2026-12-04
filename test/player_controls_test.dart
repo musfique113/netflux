@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:netflux/core/widgets/shimmer_loading.dart';
 import 'package:netflux/features/library/domain/entities/media_file.dart';
 import 'package:netflux/features/playback/domain/entities/playback_state.dart';
 import 'package:netflux/features/playback/domain/entities/track_info.dart';
@@ -297,6 +298,38 @@ void main() {
         expect(openedTools, isTrue);
         expect(looped, isTrue);
         expect(toggledRemaining, isTrue);
+      },
+    );
+
+    testWidgets(
+      'displays episode and quality badges and renders shimmer loaders without circular spinners',
+      (WidgetTester tester) async {
+        final PlayerUiState epState = _uiState().copyWith(
+          file: MediaFile(
+            filePath: '/storage/Dark/s1ep2.mkv',
+            fileName: 's1ep2.mkv',
+            season: 1,
+            episode: 2,
+            quality: '1080p',
+            createdAt: DateTime(2026, 12, 4),
+          ),
+        );
+        await _pumpOverlay(tester, epState);
+        expect(find.text('S1 E2'), findsOneWidget);
+        expect(find.text('1080p'), findsOneWidget);
+
+        await tester.pumpWidget(
+          const MaterialApp(
+            home: Scaffold(
+              body: Column(
+                children: <Widget>[Expanded(child: ShimmerPlayerLoading())],
+              ),
+            ),
+          ),
+        );
+        await tester.pump(const Duration(milliseconds: 300));
+        expect(find.byType(CircularProgressIndicator), findsNothing);
+        expect(find.byType(ShimmerSweep), findsWidgets);
       },
     );
   });

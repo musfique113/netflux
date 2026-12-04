@@ -5,6 +5,7 @@ import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/theme/app_text_styles.dart';
 import '../../../../core/utils/date_format.dart';
+import '../../../../core/widgets/shimmer_loading.dart';
 import '../../../library/presentation/widgets/tmdb_key_card.dart';
 import '../../../profiles/presentation/widgets/profile_switcher_card.dart';
 import '../../domain/entities/sync_status.dart';
@@ -57,7 +58,7 @@ class AccountPage extends ConsumerWidget {
                     ref.read(syncControllerProvider.notifier).signOut(),
               );
             },
-            loading: () => const Center(child: CircularProgressIndicator()),
+            loading: () => const ShimmerCardSkeleton(),
             error: (Object error, _) => Text(
               'Could not load account: $error',
               style: AppTextStyles.bodySecondary,

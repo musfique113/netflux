@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/theme/app_text_styles.dart';
 import '../../../../core/widgets/empty_state.dart';
+import '../../../../core/widgets/shimmer_loading.dart';
 import '../../../library/domain/entities/media_title.dart';
 import '../../../watchlist/domain/entities/watchlist_entry.dart';
 import '../../../watchlist/presentation/providers/watchlist_providers.dart';
@@ -61,8 +62,10 @@ class TvMyListPage extends ConsumerWidget {
                           );
                         },
                   ),
-            loading: () => const Center(
-              child: CircularProgressIndicator(color: Colors.white),
+            loading: () => const ShimmerPosterGrid(
+              columns: 5,
+              shrinkWrap: true,
+              itemCount: 5,
             ),
             error: (_, _) => const EmptyState(
               icon: Icons.bookmark_border,

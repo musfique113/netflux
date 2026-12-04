@@ -8,6 +8,7 @@ import '../../../../core/theme/app_text_styles.dart';
 import '../../../../core/utils/date_format.dart';
 import '../../../../core/utils/duration_format.dart';
 import '../../../../core/widgets/empty_state.dart';
+import '../../../../core/widgets/shimmer_loading.dart';
 import '../../../playback/domain/entities/history_item.dart';
 import '../../../playback/presentation/pages/player_page.dart';
 import '../../../playback/presentation/providers/player_providers.dart';
@@ -166,9 +167,7 @@ class TvHistoryPage extends ConsumerWidget {
                   }).toList(),
                 );
               },
-              loading: () => const Center(
-                child: CircularProgressIndicator(color: Colors.white),
-              ),
+              loading: () => const ShimmerHistoryList(shrinkWrap: true),
               error: (_, _) => const EmptyState(
                 icon: Icons.history,
                 title: 'History could not be loaded',

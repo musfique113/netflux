@@ -8,6 +8,7 @@ import '../../../../core/theme/app_text_styles.dart';
 import '../../../../core/utils/duration_format.dart';
 import '../../../../core/widgets/title_details_sheet.dart';
 import '../../../../core/widgets/empty_state.dart';
+import '../../../../core/widgets/shimmer_loading.dart';
 import '../../../../core/providers/shell_providers.dart';
 import '../../../../core/widgets/upcoming_row.dart';
 import '../../../library/domain/entities/media_file.dart';
@@ -91,7 +92,7 @@ class TvHomePage extends ConsumerWidget {
               ),
             )
           else if (featuredAsync.isLoading)
-            const Center(child: CircularProgressIndicator())
+            const ShimmerHeroSkeleton(heroHeight: 520)
           else
             Padding(
               padding: const EdgeInsets.all(AppSpacing.xxl),

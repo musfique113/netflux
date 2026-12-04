@@ -8,6 +8,7 @@ import '../../../../core/layout/app_breakpoints.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/widgets/empty_state.dart';
 import '../../../../core/widgets/poster_card.dart';
+import '../../../../core/widgets/shimmer_loading.dart';
 
 class MyListPage extends ConsumerWidget {
   const MyListPage({super.key});
@@ -65,9 +66,8 @@ class MyListPage extends ConsumerWidget {
                           );
                         },
                   ),
-            loading: () => const Center(
-              child: CircularProgressIndicator(color: Colors.white),
-            ),
+            loading: () =>
+                ShimmerPosterGrid(columns: posterColumnsFor(breakpoint)),
             error: (_, _) => const EmptyState(
               icon: Icons.bookmark_border,
               title: 'Your list could not be loaded',
