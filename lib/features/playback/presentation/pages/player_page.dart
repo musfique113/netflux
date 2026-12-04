@@ -1011,17 +1011,14 @@ class PlayerControlsOverlay extends StatelessWidget {
       ),
     );
     if (onPressed == null) {
-      return Padding(padding: const EdgeInsets.only(right: 6), child: content);
+      return content;
     }
-    return Padding(
-      padding: const EdgeInsets.only(right: 6),
-      child: Focus(
-        focusNode: focusNode,
-        child: InkWell(
-          borderRadius: BorderRadius.circular(20),
-          onTap: onPressed,
-          child: content,
-        ),
+    return Focus(
+      focusNode: focusNode,
+      child: InkWell(
+        borderRadius: BorderRadius.circular(20),
+        onTap: onPressed,
+        child: content,
       ),
     );
   }
@@ -1440,10 +1437,13 @@ class PlayerControlsOverlay extends StatelessWidget {
                                       const ShimmerBufferingStrip(width: 84),
                                   ],
                                 ),
-                                SizedBox(height: compact ? 2 : AppSpacing.xs),
-                                SingleChildScrollView(
-                                  scrollDirection: Axis.horizontal,
-                                  child: Row(
+                                SizedBox(height: compact ? 4 : AppSpacing.sm),
+                                SizedBox(
+                                  width: double.infinity,
+                                  child: Wrap(
+                                    spacing: 6,
+                                    runSpacing: 6,
+                                    alignment: WrapAlignment.start,
                                     children: <Widget>[
                                       if (tvMode)
                                         _menuButton(

@@ -332,5 +332,22 @@ void main() {
         expect(find.byType(ShimmerSweep), findsWidgets);
       },
     );
+
+    testWidgets(
+      'bottom dock pills wrap into multiple rows on narrow portrait screens without clipping',
+      (WidgetTester tester) async {
+        tester.view.physicalSize = const Size(390, 844);
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.resetPhysicalSize);
+        addTearDown(tester.view.resetDevicePixelRatio);
+
+        await _pumpOverlay(tester, _uiState(pipAvailable: true));
+
+        final Offset speedTopLeft = tester.getTopLeft(find.text('1.0x'));
+        final Offset pipTopLeft = tester.getTopLeft(find.text('PiP'));
+        expect(pipTopLeft.dy, greaterThan(speedTopLeft.dy));
+        expect(tester.takeException(), isNull);
+      },
+    );
   });
 }
