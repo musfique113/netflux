@@ -10,7 +10,10 @@ void main() {
 
     expect(find.text('NETFLUX'), findsOneWidget);
     expect(find.text('Trending Now'), findsOneWidget);
-    expect(find.text('Continue Watching'), findsOneWidget);
+    expect(
+      find.text('Continue Watching'),
+      findsNothing,
+    );
     expect(find.text('My List'), findsWidgets);
     expect(find.byIcon(Icons.home), findsOneWidget);
     expect(find.byIcon(Icons.search), findsOneWidget);

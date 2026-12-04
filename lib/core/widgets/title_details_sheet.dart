@@ -3,8 +3,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../features/library/data/models/tmdb_models.dart';
+import '../../../features/library/domain/entities/media_file.dart';
 import '../../../features/library/domain/entities/media_title.dart';
 import '../../../features/library/presentation/providers/library_providers.dart';
+import '../../../features/playback/presentation/pages/player_page.dart';
+import '../../../features/playback/presentation/providers/player_providers.dart';
 import '../providers/shell_providers.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_spacing.dart';
@@ -141,6 +144,9 @@ class TitleDetailsSheet extends ConsumerWidget {
               _TvSeasonsSection(tmdbId: display.tmdbId!),
             ],
             const SizedBox(height: AppSpacing.lg),
+            if (title.dbId != null)
+              _PlaySection(dbId: title.dbId!, title: display),
+            if (title.dbId != null) const SizedBox(height: AppSpacing.md),
             SizedBox(
               width: double.infinity,
               child: ElevatedButton.icon(
@@ -320,6 +326,94 @@ class _EpisodeList extends ConsumerWidget {
         'Episodes could not be loaded.',
         style: AppTextStyles.bodySecondary,
       ),
+    );
+  }
+}
+
+class _PlaySection extends ConsumerWidget {
+  const _PlaySection({required this.dbId, required this.title});
+
+  final int dbId;
+  final MediaTitle title;
+
+  void _openPlayer(BuildContext context, MediaFile file) {
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (BuildContext context) =>
+            PlayerPage(file: file, title: title),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final AsyncValue<List<MediaFile>> filesAsync =
+        ref.watch(filesForTitleProvider(dbId));
+    return filesAsync.when(
+      data: (List<MediaFile> files) {
+        if (files.isEmpty) {
+          return const SizedBox.shrink();
+        }
+        final MediaFile first = files.first;
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: <Widget>[
+            SizedBox(
+              width: double.infinity,
+              child: ElevatedButton.icon(
+                onPressed: () => _openPlayer(context, first),
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: AppColors.accent,
+                  foregroundColor: AppColors.primaryText,
+                  padding: const EdgeInsets.symmetric(
+                    vertical: AppSpacing.md,
+                  ),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(
+                      AppSpacing.radiusMd,
+                    ),
+                  ),
+                ),
+                icon: const Icon(Icons.play_arrow, size: 18),
+                label: const Text('Play', style: AppTextStyles.button),
+              ),
+            ),
+            if (files.length > 1) ...<Widget>[
+              const SizedBox(height: AppSpacing.sm),
+              ...files.map(
+                (MediaFile file) {
+                  final String label = <String>[
+                    if (file.season != null && file.episode != null)
+                      'S${file.season} E${file.episode}',
+                    if (file.quality != null) file.quality!,
+                    file.sizeLabel,
+                  ].join(' · ');
+                  return ListTile(
+                    contentPadding: EdgeInsets.zero,
+                    dense: true,
+                    leading: const Icon(
+                      Icons.movie,
+                      color: AppColors.secondaryText,
+                    ),
+                    title: Text(
+                      file.fileName,
+                      style: AppTextStyles.body,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                    subtitle: label.isEmpty
+                        ? null
+                        : Text(label, style: AppTextStyles.caption),
+                    onTap: () => _openPlayer(context, file),
+                  );
+                },
+              ),
+            ],
+          ],
+        );
+      },
+      loading: () => const SizedBox.shrink(),
+      error: (_, _) => const SizedBox.shrink(),
     );
   }
 }
