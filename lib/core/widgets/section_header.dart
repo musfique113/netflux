@@ -13,7 +13,14 @@ class SectionHeader extends StatelessWidget {
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: <Widget>[
-        Text(title, style: AppTextStyles.headline),
+        Expanded(
+          child: Text(
+            title,
+            style: AppTextStyles.headline,
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+          ),
+        ),
         if (onSeeAll != null)
           TextButton(
             onPressed: onSeeAll,

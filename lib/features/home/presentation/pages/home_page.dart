@@ -2,7 +2,10 @@ import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../../library/data/models/demo_title_mapper.dart';
+import 'package:flutter/services.dart';
+
+import '../widgets/featured_carousel.dart';
+
 import '../../../library/domain/entities/media_title.dart';
 import '../../../library/presentation/providers/library_providers.dart';
 import '../../../playback/domain/entities/continue_watching_item.dart';
@@ -13,7 +16,6 @@ import '../../../playback/presentation/providers/player_providers.dart';
 import '../providers/home_providers.dart';
 import '../../../watchlist/domain/entities/watchlist_entry.dart';
 import '../../../watchlist/presentation/providers/watchlist_providers.dart';
-import '../../../../core/constants/demo_titles.dart';
 import '../../../../core/layout/app_breakpoints.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_spacing.dart';
@@ -21,6 +23,8 @@ import '../../../../core/theme/app_text_styles.dart';
 import '../../../../core/utils/duration_format.dart';
 import '../../../../core/widgets/content_row.dart';
 import '../../../../core/widgets/hero_banner.dart';
+import '../../../../core/widgets/empty_state.dart';
+import '../../../../core/providers/shell_providers.dart';
 import '../../../../core/widgets/poster_card.dart';
 import '../../../../core/widgets/section_header.dart';
 
@@ -29,19 +33,14 @@ class HomePage extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final AsyncValue<List<MediaTitle>> trendingAsync = ref.watch(
-      trendingProvider,
+    final AsyncValue<List<FeaturedLocalFile>> featuredAsync = ref.watch(
+      localFeaturedFilesProvider,
     );
+    final List<FeaturedLocalFile> featured =
+        featuredAsync.value ?? <FeaturedLocalFile>[];
     final AsyncValue<List<MediaTitle>> libraryAsync = ref.watch(
       libraryTitlesProvider,
     );
-    final List<MediaTitle> demoTrending = trendingTitles
-        .map((DemoTitle d) => d.toMediaTitle())
-        .toList();
-    final List<MediaTitle> trending = trendingAsync.value ?? demoTrending;
-    final MediaTitle featured = trending.isNotEmpty
-        ? trending.first
-        : featuredTitle.toMediaTitle();
     final List<MediaTitle> library = libraryAsync.value ?? <MediaTitle>[];
     final List<ContinueWatchingItem> continueWatching =
         ref.watch(continueWatchingProvider).value ?? <ContinueWatchingItem>[];
@@ -76,131 +75,182 @@ class HomePage extends ConsumerWidget {
     final double posterWidth = posterWidthFor(breakpoint);
     final double maxWidth = maxContentWidthFor(breakpoint);
     final double rowHeight = posterWidth / AppSpacing.posterAspectRatio + 52;
-    return CustomScrollView(
-      slivers: <Widget>[
-        SliverAppBar(
-          floating: true,
-          backgroundColor: AppColors.background,
-          title: const Text('NETFLUX', style: AppTextStyles.wordmark),
-          actions: const <Widget>[
-            Padding(
-              padding: EdgeInsets.only(right: AppSpacing.lg),
-              child: Icon(Icons.cast, color: AppColors.secondaryText),
-            ),
-          ],
+    return Scaffold(
+      extendBodyBehindAppBar: true,
+      appBar: AppBar(
+        backgroundColor: Colors.transparent,
+        elevation: 0,
+        scrolledUnderElevation: 0,
+        systemOverlayStyle: const SystemUiOverlayStyle(
+          statusBarColor: Colors.transparent,
+          statusBarIconBrightness: Brightness.light,
         ),
-        SliverToBoxAdapter(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: <Widget>[
-              HeroBanner(title: featured),
-              const SizedBox(height: AppSpacing.xl),
-              Center(
-                child: ConstrainedBox(
-                  constraints: BoxConstraints(
-                    maxWidth: maxWidth.isFinite ? maxWidth : double.infinity,
-                  ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: <Widget>[
-                      ContentRow(
-                        title: 'Trending Now',
-                        titles: trending,
-                        posterWidth: posterWidth,
-                      ),
-                      const SizedBox(height: AppSpacing.xl),
-                      if (library.isNotEmpty) ...<Widget>[
-                        ContentRow(
-                          title: 'My Library',
-                          titles: libraryWithProgress,
-                          posterWidth: posterWidth,
-                        ),
-                        const SizedBox(height: AppSpacing.xl),
-                      ],
-                      if (continueWatching.isNotEmpty) ...<Widget>[
-                        _ContinueWatchingRow(
-                          items: continueWatching,
-                          posterWidth: posterWidth,
-                        ),
-                        const SizedBox(height: AppSpacing.xl),
-                      ],
-                      if (recentlyWatched.isNotEmpty) ...<Widget>[
-                        ContentRow(
-                          title: 'Recently Watched',
-                          titles: recentlyWatched,
-                          posterWidth: posterWidth,
-                        ),
-                        const SizedBox(height: AppSpacing.xl),
-                      ],
-                      if (history.isNotEmpty &&
-                          recommendations.isNotEmpty) ...<Widget>[
-                        ContentRow(
-                          title: 'Because you watched',
-                          titles: recommendations,
-                          posterWidth: posterWidth,
-                        ),
-                        const SizedBox(height: AppSpacing.xl),
-                      ],
-                      if (myList.isEmpty)
-                        const Padding(
-                          padding: EdgeInsets.symmetric(
-                            horizontal: AppSpacing.lg,
+        title: const Text('NETFLUX', style: AppTextStyles.wordmark),
+        flexibleSpace: const DecoratedBox(
+          decoration: BoxDecoration(
+            gradient: LinearGradient(
+              begin: Alignment.topCenter,
+              end: Alignment.bottomCenter,
+              colors: <Color>[Color(0xBB000000), Colors.transparent],
+            ),
+          ),
+        ),
+      ),
+      body: CustomScrollView(
+        slivers: <Widget>[
+          SliverToBoxAdapter(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: <Widget>[
+                if (featured.isNotEmpty)
+                  FeaturedCarousel(
+                    height: heroHeightFor(breakpoint),
+                    itemCount: featured.length,
+                    itemBuilder: (BuildContext context, int index) {
+                      final FeaturedLocalFile item = featured[index];
+                      return HeroBanner(
+                        key: ValueKey<String>(item.file.filePath),
+                        title: item.title,
+                        onPlay: () => Navigator.of(context).push(
+                          MaterialPageRoute<void>(
+                            builder: (BuildContext context) =>
+                                PlayerPage(file: item.file, title: item.title),
                           ),
-                          child: Column(
+                        ),
+                      );
+                    },
+                  )
+                else if (featuredAsync.isLoading)
+                  const Padding(
+                    padding: EdgeInsets.all(AppSpacing.xl),
+                    child: Center(child: CircularProgressIndicator()),
+                  )
+                else
+                  Padding(
+                    padding: EdgeInsets.only(
+                      top: MediaQuery.paddingOf(context).top + kToolbarHeight,
+                    ),
+                    child: Column(
+                      children: <Widget>[
+                        EmptyState(
+                          icon: Icons.video_library_outlined,
+                          title: featuredAsync.hasError
+                              ? 'Could not load your library'
+                              : 'Your library is empty',
+                          message: 'Import videos from your device in Downloads to feature them here.',
+                        ),
+                        TextButton.icon(
+                          onPressed: () =>
+                              ref.read(shellNavProvider.notifier).goTo(2),
+                          icon: const Icon(Icons.folder_open),
+                          label: const Text('Open Downloads'),
+                        ),
+                      ],
+                    ),
+                  ),
+                const SizedBox(height: AppSpacing.xl),
+                Center(
+                  child: ConstrainedBox(
+                    constraints: BoxConstraints(
+                      maxWidth: maxWidth.isFinite ? maxWidth : double.infinity,
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: <Widget>[
+                        if (library.isNotEmpty) ...<Widget>[
+                          ContentRow(
+                            title: 'My Library',
+                            titles: libraryWithProgress,
+                            posterWidth: posterWidth,
+                          ),
+                          const SizedBox(height: AppSpacing.xl),
+                        ],
+                        if (continueWatching.isNotEmpty) ...<Widget>[
+                          _ContinueWatchingRow(
+                            items: continueWatching,
+                            posterWidth: posterWidth,
+                          ),
+                          const SizedBox(height: AppSpacing.xl),
+                        ],
+                        if (recentlyWatched.isNotEmpty) ...<Widget>[
+                          ContentRow(
+                            title: 'Recently Watched',
+                            titles: recentlyWatched,
+                            posterWidth: posterWidth,
+                          ),
+                          const SizedBox(height: AppSpacing.xl),
+                        ],
+                        if (history.isNotEmpty &&
+                            recommendations.isNotEmpty) ...<Widget>[
+                          ContentRow(
+                            title: 'Because you watched',
+                            titles: recommendations,
+                            posterWidth: posterWidth,
+                          ),
+                          const SizedBox(height: AppSpacing.xl),
+                        ],
+                        if (myList.isEmpty)
+                          const Padding(
+                            padding: EdgeInsets.symmetric(
+                              horizontal: AppSpacing.lg,
+                            ),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: <Widget>[
+                                Text('My List', style: AppTextStyles.headline),
+                                SizedBox(height: AppSpacing.sm),
+                                Text(
+                                  'Nothing saved yet — tap My List on any title to keep it here.',
+                                  style: AppTextStyles.bodySecondary,
+                                ),
+                              ],
+                            ),
+                          )
+                        else
+                          Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: <Widget>[
-                              Text('My List', style: AppTextStyles.headline),
-                              SizedBox(height: AppSpacing.sm),
-                              Text(
-                                'Nothing saved yet — tap My List on any title to keep it here.',
-                                style: AppTextStyles.bodySecondary,
+                              const Padding(
+                                padding: EdgeInsets.symmetric(
+                                  horizontal: AppSpacing.lg,
+                                ),
+                                child: Text(
+                                  'My List',
+                                  style: AppTextStyles.headline,
+                                ),
+                              ),
+                              const SizedBox(height: AppSpacing.sm),
+                              SizedBox(
+                                height: rowHeight,
+                                child: ListView.separated(
+                                  scrollDirection: Axis.horizontal,
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: AppSpacing.lg,
+                                  ),
+                                  itemCount: myList.length,
+                                  separatorBuilder: (_, _) =>
+                                      const SizedBox(width: AppSpacing.md),
+                                  itemBuilder:
+                                      (BuildContext context, int index) {
+                                        return PosterCard(
+                                          title: myList[index],
+                                          width: posterWidth,
+                                        );
+                                      },
+                                ),
                               ),
                             ],
                           ),
-                        )
-                      else
-                        Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: <Widget>[
-                            const Padding(
-                              padding: EdgeInsets.symmetric(
-                                horizontal: AppSpacing.lg,
-                              ),
-                              child: Text(
-                                'My List',
-                                style: AppTextStyles.headline,
-                              ),
-                            ),
-                            const SizedBox(height: AppSpacing.sm),
-                            SizedBox(
-                              height: rowHeight,
-                              child: ListView.separated(
-                                scrollDirection: Axis.horizontal,
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: AppSpacing.lg,
-                                ),
-                                itemCount: myList.length,
-                                separatorBuilder: (_, _) =>
-                                    const SizedBox(width: AppSpacing.md),
-                                itemBuilder: (BuildContext context, int index) {
-                                  return PosterCard(
-                                    title: myList[index],
-                                    width: posterWidth,
-                                  );
-                                },
-                              ),
-                            ),
-                          ],
-                        ),
-                    ],
+                      ],
+                    ),
                   ),
                 ),
-              ),
-              const SizedBox(height: AppSpacing.xxl),
-            ],
+                const SizedBox(height: AppSpacing.xxl),
+              ],
+            ),
           ),
-        ),
-      ],
+        ],
+      ),
     );
   }
 }

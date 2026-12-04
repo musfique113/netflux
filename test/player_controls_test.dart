@@ -6,10 +6,7 @@ import 'package:netflux/features/playback/domain/entities/track_info.dart';
 import 'package:netflux/features/playback/presentation/pages/player_page.dart';
 import 'package:netflux/features/playback/presentation/providers/player_providers.dart';
 
-PlayerUiState _uiState({
-  bool playing = true,
-  bool pipAvailable = true,
-}) {
+PlayerUiState _uiState({bool playing = true, bool pipAvailable = true}) {
   return PlayerUiState(
     file: MediaFile(
       filePath: '/storage/video.mp4',
@@ -43,6 +40,7 @@ Future<void> _pumpOverlay(
   void Function(Duration position)? onSeekTo,
   void Function(Duration offset)? onSeekBy,
   VoidCallback? onTogglePlay,
+  VoidCallback? onBack,
   void Function(double rate)? onSetRate,
   void Function(String trackId)? onSetSubtitleTrack,
 }) async {
@@ -51,7 +49,7 @@ Future<void> _pumpOverlay(
       home: Scaffold(
         body: PlayerControlsOverlay(
           uiState: uiState,
-          onBack: () {},
+          onBack: onBack ?? () {},
           onTogglePlay: onTogglePlay ?? () {},
           onSeekBy: onSeekBy ?? (_) {},
           onSeekTo: onSeekTo ?? (_) {},
@@ -71,8 +69,9 @@ Future<void> _pumpOverlay(
 
 void main() {
   group('PlayerControlsOverlay', () {
-    testWidgets('shows pause icon while playing and calls toggle on tap',
-        (WidgetTester tester) async {
+    testWidgets('shows pause icon while playing and calls toggle on tap', (
+      WidgetTester tester,
+    ) async {
       bool toggled = false;
       await _pumpOverlay(
         tester,
@@ -89,15 +88,17 @@ void main() {
       expect(find.byIcon(Icons.play_arrow), findsOneWidget);
     });
 
-    testWidgets('shows position and duration labels',
-        (WidgetTester tester) async {
+    testWidgets('shows position and duration labels', (
+      WidgetTester tester,
+    ) async {
       await _pumpOverlay(tester, _uiState());
       expect(find.text('2:00'), findsOneWidget);
       expect(find.text('10:00'), findsOneWidget);
     });
 
-    testWidgets('seek bar tap seeks to the tapped fraction',
-        (WidgetTester tester) async {
+    testWidgets('seek bar tap seeks to the tapped fraction', (
+      WidgetTester tester,
+    ) async {
       Duration? sought;
       await _pumpOverlay(
         tester,
@@ -106,14 +107,12 @@ void main() {
       );
       await tester.tap(find.byKey(const ValueKey<String>('seek-bar')));
       expect(sought, isNotNull);
-      expect(
-        sought!.inMilliseconds,
-        closeTo(300000, 30000),
-      );
+      expect(sought!.inMilliseconds, closeTo(300000, 30000));
     });
 
-    testWidgets('skip buttons seek by ten seconds',
-        (WidgetTester tester) async {
+    testWidgets('skip buttons seek by ten seconds', (
+      WidgetTester tester,
+    ) async {
       Duration? offset;
       await _pumpOverlay(
         tester,
@@ -126,8 +125,9 @@ void main() {
       expect(offset, const Duration(seconds: 10));
     });
 
-    testWidgets('speed menu lists rates and selects one',
-        (WidgetTester tester) async {
+    testWidgets('speed menu lists rates and selects one', (
+      WidgetTester tester,
+    ) async {
       double? selected;
       await _pumpOverlay(
         tester,
@@ -142,8 +142,9 @@ void main() {
       expect(selected, 1.5);
     });
 
-    testWidgets('subtitle menu lists Off and tracks',
-        (WidgetTester tester) async {
+    testWidgets('subtitle menu lists Off and tracks', (
+      WidgetTester tester,
+    ) async {
       String? selected;
       await _pumpOverlay(
         tester,
@@ -159,8 +160,83 @@ void main() {
       expect(selected, '3');
     });
 
-    testWidgets('PiP button shows only when PiP is available',
-        (WidgetTester tester) async {
+    testWidgets(
+      'transport is centered and controls stay inside system insets',
+      (tester) async {
+        tester.view.physicalSize = const Size(844, 390);
+        tester.view.devicePixelRatio = 1;
+        tester.view.padding = const FakeViewPadding(
+          top: 24,
+          bottom: 24,
+          left: 32,
+        );
+        addTearDown(tester.view.resetPhysicalSize);
+        addTearDown(tester.view.resetDevicePixelRatio);
+        addTearDown(tester.view.resetPadding);
+        await _pumpOverlay(tester, _uiState());
+        final Offset center = tester.getCenter(find.byIcon(Icons.pause));
+        expect(center.dy, closeTo(195, 1));
+        expect(
+          tester.getTopLeft(find.byTooltip('Back')).dx,
+          greaterThanOrEqualTo(32),
+        );
+        expect(
+          tester.getTopLeft(find.byTooltip('Back')).dy,
+          greaterThanOrEqualTo(24),
+        );
+        expect(
+          tester
+              .getBottomRight(find.byKey(const ValueKey<String>('seek-bar')))
+              .dy,
+          lessThanOrEqualTo(366),
+        );
+        expect(tester.takeException(), isNull);
+      },
+    );
+
+    testWidgets(
+      'scrubbing previews movement and commits a single seek on release',
+      (tester) async {
+        final List<Duration> seeks = <Duration>[];
+        await _pumpOverlay(tester, _uiState(), onSeekTo: seeks.add);
+        final Rect bar = tester.getRect(
+          find.byKey(const ValueKey<String>('seek-bar')),
+        );
+        final TestGesture drag = await tester.startGesture(
+          Offset(bar.left + bar.width * 0.2, bar.center.dy),
+        );
+        await drag.moveTo(Offset(bar.left + bar.width * 0.4, bar.center.dy));
+        await tester.pump();
+        await drag.moveTo(Offset(bar.left + bar.width * 0.7, bar.center.dy));
+        await tester.pump();
+        expect(seeks, isEmpty);
+        await drag.up();
+        expect(seeks, hasLength(1));
+        expect(seeks.single.inSeconds, closeTo(420, 30));
+      },
+    );
+
+    testWidgets(
+      'stop action leaves the player and completed playback offers Replay',
+      (tester) async {
+        bool stopped = false;
+        await _pumpOverlay(tester, _uiState(), onBack: () => stopped = true);
+        await tester.tap(find.byTooltip('Stop playback'));
+        expect(stopped, isTrue);
+        final PlayerUiState ended = _uiState().copyWith(
+          playback: _uiState().playback.copyWith(
+            completed: true,
+            playing: false,
+          ),
+        );
+        await _pumpOverlay(tester, ended);
+        expect(find.byTooltip('Replay'), findsOneWidget);
+      },
+    );
+
+    testWidgets('PiP button shows only when PiP is available', (
+      WidgetTester tester,
+    ) async {
       await _pumpOverlay(tester, _uiState(pipAvailable: true));
       expect(find.text('PiP'), findsOneWidget);
       await _pumpOverlay(tester, _uiState(pipAvailable: false));

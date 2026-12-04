@@ -1,4 +1,4 @@
-package com.rafixox.netflux
+package com.netflux.app
 
 import android.app.UiModeManager
 import android.content.Context

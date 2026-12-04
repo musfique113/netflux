@@ -1,4 +1,5 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <uses-permission android:name="android.permission.INTERNET" />
     <uses-feature
         android:name="android.software.leanback"
         android:required="false" />
@@ -6,6 +7,8 @@
         android:name="android.hardware.touchscreen"
         android:required="false" />
     <application
+        android:fullBackupContent="@xml/backup_rules"
+        android:dataExtractionRules="@xml/data_extraction_rules"
         android:label="netflux"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher">

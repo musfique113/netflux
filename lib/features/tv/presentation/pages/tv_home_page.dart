@@ -2,13 +2,13 @@ import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../../../core/constants/demo_titles.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/theme/app_text_styles.dart';
 import '../../../../core/utils/duration_format.dart';
 import '../../../../core/widgets/title_details_sheet.dart';
-import '../../../library/data/models/demo_title_mapper.dart';
+import '../../../../core/widgets/empty_state.dart';
+import '../../../../core/providers/shell_providers.dart';
 import '../../../library/domain/entities/media_file.dart';
 import '../../../library/domain/entities/media_title.dart';
 import '../../../library/presentation/providers/library_providers.dart';
@@ -20,6 +20,7 @@ import '../../../playback/presentation/providers/player_providers.dart';
 import '../../../watchlist/domain/entities/watchlist_entry.dart';
 import '../../../watchlist/presentation/providers/watchlist_providers.dart';
 import '../../../home/presentation/providers/home_providers.dart';
+import '../../../home/presentation/widgets/featured_carousel.dart';
 import '../widgets/tv_focusable.dart';
 import '../widgets/tv_row.dart';
 
@@ -28,15 +29,14 @@ class TvHomePage extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final AsyncValue<List<MediaTitle>> trendingAsync =
-        ref.watch(trendingProvider);
-    final AsyncValue<List<MediaTitle>> libraryAsync =
-        ref.watch(libraryTitlesProvider);
-    final List<MediaTitle> demoTrending =
-        trendingTitles.map((DemoTitle d) => d.toMediaTitle()).toList();
-    final List<MediaTitle> trending = trendingAsync.value ?? demoTrending;
-    final MediaTitle featured =
-        trending.isNotEmpty ? trending.first : featuredTitle.toMediaTitle();
+    final AsyncValue<List<FeaturedLocalFile>> featuredAsync = ref.watch(
+      localFeaturedFilesProvider,
+    );
+    final List<FeaturedLocalFile> featured =
+        featuredAsync.value ?? <FeaturedLocalFile>[];
+    final AsyncValue<List<MediaTitle>> libraryAsync = ref.watch(
+      libraryTitlesProvider,
+    );
     final List<MediaTitle> library = libraryAsync.value ?? <MediaTitle>[];
     final List<ContinueWatchingItem> continueWatching =
         ref.watch(continueWatchingProvider).value ?? <ContinueWatchingItem>[];
@@ -45,32 +45,63 @@ class TvHomePage extends ConsumerWidget {
     final List<MediaTitle> recentlyWatched = _recentlyWatchedTitles(history);
     final Map<int, PlaybackProgress> titleProgress =
         ref.watch(titleProgressProvider).value ?? <int, PlaybackProgress>{};
-    final List<MediaTitle> libraryWithProgress = library.map(
-      (MediaTitle title) {
-        final PlaybackProgress? progress =
-            title.dbId == null ? null : titleProgress[title.dbId!];
-        if (progress == null) {
-          return title;
-        }
-        return title.copyWith(
-          progress: progress.fraction,
-          completed: progress.completed,
-        );
-      },
-    ).toList();
+    final List<MediaTitle> libraryWithProgress = library.map((
+      MediaTitle title,
+    ) {
+      final PlaybackProgress? progress = title.dbId == null
+          ? null
+          : titleProgress[title.dbId!];
+      if (progress == null) {
+        return title;
+      }
+      return title.copyWith(
+        progress: progress.fraction,
+        completed: progress.completed,
+      );
+    }).toList();
     final List<MediaTitle> recommendations =
         ref.watch(recommendationsProvider).value ?? <MediaTitle>[];
-    final List<MediaTitle> myList = (ref.watch(watchlistProvider).value ??
-            <WatchlistEntry>[])
-        .map((WatchlistEntry entry) => entry.toMediaTitle())
-        .toList();
+    final List<MediaTitle> myList =
+        (ref.watch(watchlistProvider).value ?? <WatchlistEntry>[])
+            .map((WatchlistEntry entry) => entry.toMediaTitle())
+            .toList();
     return SingleChildScrollView(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
-          _TvHero(title: featured),
-          const SizedBox(height: AppSpacing.xxl),
-          TvContentRow(title: 'Trending Now', titles: trending),
+          if (featured.isNotEmpty)
+            FeaturedCarousel(
+              height: 520,
+              itemCount: featured.length,
+              itemBuilder: (BuildContext context, int index) => _TvHero(
+                title: featured[index].title,
+                file: featured[index].file,
+              ),
+            )
+          else if (featuredAsync.isLoading)
+            const Center(child: CircularProgressIndicator())
+          else
+            Padding(
+              padding: const EdgeInsets.all(AppSpacing.xxl),
+              child: Column(
+                children: <Widget>[
+                  EmptyState(
+                    icon: Icons.video_library_outlined,
+                    title: featuredAsync.hasError
+                        ? 'Could not load your library'
+                        : 'Your library is empty',
+                    message: 'Import videos from your device in Downloads to feature them here.',
+                  ),
+                  _TvHeroButton(
+                    key: const ValueKey<String>('tv-empty-import'),
+                    label: 'Open Downloads',
+                    icon: Icons.folder_open,
+                    filled: true,
+                    onSelect: () => ref.read(shellNavProvider.notifier).goTo(2),
+                  ),
+                ],
+              ),
+            ),
           const SizedBox(height: AppSpacing.xxl),
           if (library.isNotEmpty) ...<Widget>[
             TvContentRow(title: 'My Library', titles: libraryWithProgress),
@@ -125,9 +156,10 @@ List<MediaTitle> _recentlyWatchedTitles(List<HistoryItem> history) {
 }
 
 class _TvHero extends ConsumerWidget {
-  const _TvHero({required this.title});
+  const _TvHero({required this.title, required this.file});
 
   final MediaTitle title;
+  final MediaFile file;
 
   Color get _fallbackColor => Color(title.posterColor ?? 0xFF2A2A2A);
 
@@ -135,7 +167,8 @@ class _TvHero extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final List<WatchlistEntry> entries =
         ref.watch(watchlistProvider).value ?? <WatchlistEntry>[];
-    final bool saved = title.tmdbId != null &&
+    final bool saved =
+        title.tmdbId != null &&
         entries.any(
           (WatchlistEntry entry) =>
               entry.tmdbId == title.tmdbId &&
@@ -192,8 +225,7 @@ class _TvHero extends ConsumerWidget {
           Positioned(
             left: AppSpacing.xxl,
             top: 120,
-            width: (MediaQuery.sizeOf(context).width - 360)
-                .clamp(280.0, 720.0),
+            width: (MediaQuery.sizeOf(context).width - 360).clamp(280.0, 720.0),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: <Widget>[
@@ -213,19 +245,26 @@ class _TvHero extends ConsumerWidget {
                 const SizedBox(height: AppSpacing.xl),
                 Row(
                   children: <Widget>[
-                    if (title.dbId != null)
-                      _TvHeroPlayButton(title: title),
-                    if (title.dbId != null)
-                      const SizedBox(width: AppSpacing.lg),
+                    _TvHeroButton(
+                      label: 'Play',
+                      icon: Icons.play_arrow,
+                      filled: true,
+                      onSelect: () => Navigator.of(context).push(
+                        MaterialPageRoute<void>(
+                          builder: (BuildContext context) =>
+                              PlayerPage(file: file, title: title),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: AppSpacing.lg),
                     if (title.tmdbId != null)
                       _TvHeroButton(
                         key: const ValueKey<String>('tv-hero-mylist'),
                         label: saved ? 'In My List' : 'My List',
                         icon: saved ? Icons.check : Icons.add,
                         filled: !saved,
-                        onSelect: () => ref
-                            .read(watchlistProvider.notifier)
-                            .toggle(title),
+                        onSelect: () =>
+                            ref.read(watchlistProvider.notifier).toggle(title),
                       ),
                     const SizedBox(width: AppSpacing.lg),
                     _TvHeroButton(
@@ -242,37 +281,6 @@ class _TvHero extends ConsumerWidget {
           ),
         ],
       ),
-    );
-  }
-}
-
-class _TvHeroPlayButton extends ConsumerWidget {
-  const _TvHeroPlayButton({required this.title});
-
-  final MediaTitle title;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final AsyncValue<List<MediaFile>> filesAsync =
-        ref.watch(filesForTitleProvider(title.dbId!));
-    final List<MediaFile> files = filesAsync.value ?? <MediaFile>[];
-    if (files.isEmpty) {
-      return const SizedBox.shrink();
-    }
-    return _TvHeroButton(
-      label: 'Play',
-      icon: Icons.play_arrow,
-      filled: true,
-      onSelect: () {
-        Navigator.of(context).push(
-          MaterialPageRoute<void>(
-            builder: (BuildContext context) => PlayerPage(
-              file: files.first,
-              title: title,
-            ),
-          ),
-        );
-      },
     );
   }
 }
@@ -343,8 +351,8 @@ class _TvContinueWatchingRow extends StatelessWidget {
             itemBuilder: (BuildContext context, int index) {
               final ContinueWatchingItem item = items[index];
               final String? posterUrl = item.title?.posterUrl;
-              final int remainingMs = item.progress.durationMs -
-                  item.progress.positionMs;
+              final int remainingMs =
+                  item.progress.durationMs - item.progress.positionMs;
               final String remaining = remainingMs > 0
                   ? '${formatDuration(Duration(milliseconds: remainingMs))} left'
                   : 'Almost done';
@@ -352,10 +360,8 @@ class _TvContinueWatchingRow extends StatelessWidget {
                 onSelect: () {
                   Navigator.of(context).push(
                     MaterialPageRoute<void>(
-                      builder: (BuildContext context) => PlayerPage(
-                        file: item.file,
-                        title: item.title,
-                      ),
+                      builder: (BuildContext context) =>
+                          PlayerPage(file: item.file, title: item.title),
                     ),
                   );
                 },
@@ -377,9 +383,8 @@ class _TvContinueWatchingRow extends StatelessWidget {
                                 CachedNetworkImage(
                                   imageUrl: posterUrl,
                                   fit: BoxFit.cover,
-                                  placeholder: (_, _) => Container(
-                                    color: AppColors.card,
-                                  ),
+                                  placeholder: (_, _) =>
+                                      Container(color: AppColors.card),
                                   errorWidget: (_, _, _) => Container(
                                     color: AppColors.card,
                                     child: Center(
@@ -414,8 +419,8 @@ class _TvContinueWatchingRow extends StatelessWidget {
                                   backgroundColor: AppColors.progressTrack,
                                   valueColor:
                                       const AlwaysStoppedAnimation<Color>(
-                                    AppColors.progressValue,
-                                  ),
+                                        AppColors.progressValue,
+                                      ),
                                 ),
                               ),
                             ],

@@ -86,9 +86,18 @@ flutter pub get
 flutter run --dart-define TMDB_API_KEY=<your key>
 ```
 
-The key is passed at build time and is never committed — the app reads it
-with `String.fromEnvironment('TMDB_API_KEY')`. Without a key the app falls
-back to built-in demo titles, so it always runs. With a key, Home shows live
+You can also run `flutter run` without a build-time key, then open the profile
+icon on Home (or Downloads → Profile & settings) and enter your **TMDB API key
+(v3)** under Movie artwork & metadata. On TV, use Downloads → Profile & settings.
+The app validates the key before saving it in device secure storage and refreshes
+the catalog automatically. No account or rebuild is required. The saved key
+takes priority over a build-time key, stays on this device, and is excluded from
+account sync and Android backups. Remove it from the same form to return to the
+build-time key, or demo mode if there is none.
+
+Build-time keys remain supported through `String.fromEnvironment('TMDB_API_KEY')`.
+Without a key the app falls back to built-in demo titles with placeholder artwork,
+so it always runs. With a key, Home shows live
 TMDB trending, Search queries TMDB, and file import auto-matches filenames.
 TMDB requests are cached in memory for 10 minutes.
 
@@ -119,7 +128,7 @@ until you enable it. To turn it on:
 2. Enable Authentication → Sign-in method → Google, and create a Firestore
    database in Native mode. Add rules so a signed-in user can only
    read/write their own `users/{uid}` documents.
-3. Register the Android app with package name `com.rafixox.netflux`,
+3. Register the Android app with package name `com.netflux.app`,
    download `google-services.json`, and place it in `android/app/`
    (never commit it — it is git-ignored).
 4. Add the Google services plugin: `id("com.google.gms.google-services")
@@ -214,6 +223,18 @@ flutter test
 140+ unit and widget tests. Note: the full `flutter test` run can stall
 under memory pressure on small machines — run test files separately in
 that case (`flutter test test/screenshot_test.dart`, etc.).
+
+## Application identity
+
+The application identifier is `com.netflux.app`: Android package and namespace,
+iOS/macOS bundle ID, Linux application ID, Windows AppUserModelID, and web manifest
+ID. The Dart package name remains `netflux`.
+
+This identity installs separately from older builds. Existing local libraries,
+preferences, and saved keys stay with the old installation; they are not deleted
+or automatically copied. If optional Firebase sync is configured, register the
+new Android/iOS/macOS app IDs and replace the corresponding Firebase configuration
+before building a sync-enabled release.
 
 ## Platform notes
 

@@ -1,4 +1,5 @@
 {
+    "id": "com.netflux.app",
     "name": "netflux",
     "short_name": "netflux",
     "start_url": ".",

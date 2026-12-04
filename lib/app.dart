@@ -11,7 +11,9 @@ import 'features/home/presentation/pages/home_page.dart';
 import 'features/mylist/presentation/pages/mylist_page.dart';
 import 'features/playback/presentation/widgets/keyboard_shortcuts.dart';
 import 'features/search/presentation/pages/search_page.dart';
+import 'features/splash/presentation/pages/netflux_splash_screen.dart';
 import 'features/sync/presentation/providers/sync_providers.dart';
+import 'features/sync/presentation/pages/account_page.dart';
 import 'features/tv/presentation/pages/tv_shell.dart';
 
 class NetfluxApp extends StatelessWidget {
@@ -28,13 +30,25 @@ class NetfluxApp extends StatelessWidget {
   }
 }
 
-class AppShell extends ConsumerWidget {
+class AppShell extends ConsumerStatefulWidget {
   const AppShell({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<AppShell> createState() => _AppShellState();
+}
+
+class _AppShellState extends ConsumerState<AppShell> {
+  bool _splashFinished = false;
+
+  @override
+  Widget build(BuildContext context) {
     ref.watch(syncControllerProvider);
     final AsyncValue<bool> tvMode = ref.watch(tvModeProvider);
+    if (!_splashFinished) {
+      return NetfluxSplashScreen(
+        onFinished: () => setState(() => _splashFinished = true),
+      );
+    }
     return tvMode.when(
       data: (bool isTv) => isTv ? const TvShell() : const PhoneShell(),
       loading: () => const Scaffold(
@@ -64,6 +78,7 @@ class PhoneShell extends ConsumerWidget {
     SearchPage(),
     DownloadsPage(),
     MyListPage(),
+    AccountPage(),
   ];
 
   @override
@@ -145,6 +160,10 @@ class PhoneShell extends ConsumerWidget {
                           icon: Icon(Icons.bookmark),
                           label: Text('My List'),
                         ),
+                        NavigationRailDestination(
+                          icon: Icon(Icons.person),
+                          label: Text('Profile'),
+                        ),
                       ],
                     ),
                     Expanded(child: body),
@@ -173,6 +192,10 @@ class PhoneShell extends ConsumerWidget {
                     BottomNavigationBarItem(
                       icon: Icon(Icons.bookmark),
                       label: 'My List',
+                    ),
+                    BottomNavigationBarItem(
+                      icon: Icon(Icons.person),
+                      label: 'Profile',
                     ),
                   ],
                 ),

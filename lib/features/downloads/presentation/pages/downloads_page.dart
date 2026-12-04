@@ -36,7 +36,7 @@ class _DownloadsPageState extends ConsumerState<DownloadsPage> {
         actions: <Widget>[
           IconButton(
             icon: const Icon(Icons.person),
-            tooltip: 'Account & sync',
+            tooltip: 'Profile & settings',
             onPressed: () {
               Navigator.of(context).push(
                 MaterialPageRoute<void>(
@@ -96,8 +96,7 @@ class _DownloadsPageState extends ConsumerState<DownloadsPage> {
                   child: OutlinedButton.icon(
                     onPressed: importState.running
                         ? null
-                        : () =>
-                              ref.read(importProvider.notifier).scanFolder(),
+                        : () => ref.read(importProvider.notifier).scanFolder(),
                     style: OutlinedButton.styleFrom(
                       foregroundColor: AppColors.primaryText,
                       side: const BorderSide(color: AppColors.secondaryText),
@@ -149,18 +148,15 @@ class _DownloadsPageState extends ConsumerState<DownloadsPage> {
                 ? const EmptyState(
                     icon: Icons.download,
                     title: 'No downloads yet',
-                    message:
-                        'Import videos to see them here. Downloads will show file size, quality and progress.',
+                    message: 'Import videos to see them here. Downloads will show file size, quality and progress.',
                   )
                 : ListView.separated(
                     padding: const EdgeInsets.symmetric(
                       horizontal: AppSpacing.lg,
                     ),
                     itemCount: importState.files.length,
-                    separatorBuilder: (_, _) => const Divider(
-                      color: AppColors.card,
-                      height: 1,
-                    ),
+                    separatorBuilder: (_, _) =>
+                        const Divider(color: AppColors.card, height: 1),
                     itemBuilder: (BuildContext context, int index) {
                       final ImportedFileEntry entry = importState.files[index];
                       final String quality = entry.file.quality == null

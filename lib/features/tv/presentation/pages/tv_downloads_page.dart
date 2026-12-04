@@ -8,6 +8,7 @@ import '../../../../core/widgets/empty_state.dart';
 import '../../../library/presentation/providers/import_providers.dart';
 import '../../../library/presentation/widgets/manual_match_dialog.dart';
 import '../../../playback/presentation/pages/player_page.dart';
+import '../../../sync/presentation/pages/account_page.dart';
 import '../widgets/tv_focusable.dart';
 import 'tv_history_page.dart';
 
@@ -40,7 +41,9 @@ class _TvDownloadsPageState extends ConsumerState<TvDownloadsPage> {
         children: <Widget>[
           const Text('Downloads', style: AppTextStyles.tvDisplay),
           const SizedBox(height: AppSpacing.xl),
-          Row(
+          Wrap(
+            spacing: AppSpacing.lg,
+            runSpacing: AppSpacing.lg,
             children: <Widget>[
               _TvActionButton(
                 label: 'Import files',
@@ -48,11 +51,9 @@ class _TvDownloadsPageState extends ConsumerState<TvDownloadsPage> {
                 filled: true,
                 onSelect: importState.running
                     ? null
-                    : () => ref
-                        .read(importProvider.notifier)
-                        .importPickedFiles(),
+                    : () =>
+                          ref.read(importProvider.notifier).importPickedFiles(),
               ),
-              const SizedBox(width: AppSpacing.lg),
               _TvActionButton(
                 label: 'Scan folder',
                 icon: Icons.folder_open,
@@ -61,7 +62,6 @@ class _TvDownloadsPageState extends ConsumerState<TvDownloadsPage> {
                     ? null
                     : () => ref.read(importProvider.notifier).scanFolder(),
               ),
-              const SizedBox(width: AppSpacing.lg),
               _TvActionButton(
                 label: 'History',
                 icon: Icons.history,
@@ -73,6 +73,16 @@ class _TvDownloadsPageState extends ConsumerState<TvDownloadsPage> {
                     ),
                   );
                 },
+              ),
+              _TvActionButton(
+                label: 'Profile & settings',
+                icon: Icons.person,
+                filled: false,
+                onSelect: () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (BuildContext context) => const AccountPage(),
+                  ),
+                ),
               ),
             ],
           ),
@@ -98,8 +108,7 @@ class _TvDownloadsPageState extends ConsumerState<TvDownloadsPage> {
             const EmptyState(
               icon: Icons.download,
               title: 'No downloads yet',
-              message:
-                  'Import videos to see them here. Downloads will show file size, quality and progress.',
+              message: 'Import videos to see them here. Downloads will show file size, quality and progress.',
             )
           else
             ...importState.files.map((ImportedFileEntry entry) {
@@ -176,8 +185,7 @@ class _TvDownloadsPageState extends ConsumerState<TvDownloadsPage> {
                       const SizedBox(width: AppSpacing.md),
                       TvFocusable(
                         borderRadius: AppSpacing.radiusMd,
-                        onSelect: () =>
-                            showManualMatchDialog(context, entry),
+                        onSelect: () => showManualMatchDialog(context, entry),
                         child: Container(
                           padding: const EdgeInsets.symmetric(
                             horizontal: AppSpacing.lg,

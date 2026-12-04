@@ -9,6 +9,7 @@ import 'tv_downloads_page.dart';
 import 'tv_home_page.dart';
 import 'tv_mylist_page.dart';
 import 'tv_search_page.dart';
+import '../../../sync/presentation/pages/account_page.dart';
 import '../widgets/tv_focusable.dart';
 
 class TvShell extends ConsumerWidget {
@@ -19,6 +20,7 @@ class TvShell extends ConsumerWidget {
     'Search',
     'Downloads',
     'My List',
+    'Profile',
   ];
 
   static const List<IconData> _icons = <IconData>[
@@ -26,6 +28,7 @@ class TvShell extends ConsumerWidget {
     Icons.search,
     Icons.download,
     Icons.bookmark,
+    Icons.person,
   ];
 
   static const List<Widget> _pages = <Widget>[
@@ -33,6 +36,7 @@ class TvShell extends ConsumerWidget {
     TvSearchPage(),
     TvDownloadsPage(),
     TvMyListPage(),
+    AccountPage(),
   ];
 
   @override

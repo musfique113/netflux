@@ -18,8 +18,7 @@ TvPlayerKeyAction resolveTvPlayerKey(KeyEvent event) {
       key == LogicalKeyboardKey.arrowDown) {
     return TvPlayerKeyAction.showControls;
   }
-  if (key == LogicalKeyboardKey.select ||
-      key == LogicalKeyboardKey.enter) {
+  if (key == LogicalKeyboardKey.select || key == LogicalKeyboardKey.enter) {
     return TvPlayerKeyAction.togglePlay;
   }
   return TvPlayerKeyAction.none;
@@ -31,6 +30,8 @@ class TvPlayerKeyHandler extends StatelessWidget {
     required this.onAction,
     this.focusNode,
     this.autofocus = false,
+    this.enabled = true,
+    this.shouldHandle,
     super.key,
   });
 
@@ -38,6 +39,8 @@ class TvPlayerKeyHandler extends StatelessWidget {
   final void Function(TvPlayerKeyAction action) onAction;
   final FocusNode? focusNode;
   final bool autofocus;
+  final bool enabled;
+  final bool Function(TvPlayerKeyAction action)? shouldHandle;
 
   @override
   Widget build(BuildContext context) {
@@ -45,8 +48,10 @@ class TvPlayerKeyHandler extends StatelessWidget {
       autofocus: autofocus,
       focusNode: focusNode,
       onKeyEvent: (FocusNode node, KeyEvent event) {
+        if (!enabled) return KeyEventResult.ignored;
         final TvPlayerKeyAction action = resolveTvPlayerKey(event);
-        if (action == TvPlayerKeyAction.none) {
+        if (action == TvPlayerKeyAction.none ||
+            shouldHandle?.call(action) == false) {
           return KeyEventResult.ignored;
         }
         onAction(action);

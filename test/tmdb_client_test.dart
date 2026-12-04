@@ -7,8 +7,7 @@ Dio mockDio(Map<String, Map<String, dynamic>> canned) {
   final Dio dio = Dio();
   dio.interceptors.add(
     InterceptorsWrapper(
-      onRequest:
-          (RequestOptions options, RequestInterceptorHandler handler) {
+      onRequest: (RequestOptions options, RequestInterceptorHandler handler) {
         final Map<String, dynamic>? body = canned[options.path];
         if (body != null) {
           handler.resolve(
@@ -86,6 +85,47 @@ void main() {
   };
 
   group('TmdbRemoteDataSource', () {
+    test('validates a key with TMDB authentication', () async {
+      final TmdbRemoteDataSource source = TmdbRemoteDataSource(
+        dio: mockDio(<String, Map<String, dynamic>>{
+          '/authentication': <String, dynamic>{'success': true},
+        }),
+        apiKey: 'test-key',
+      );
+      await source.validateKey();
+    });
+
+    test(
+      'rejects invalid authentication without exposing credentials',
+      () async {
+        final Dio dio = Dio();
+        dio.interceptors.add(
+          InterceptorsWrapper(
+            onRequest: (options, handler) {
+              handler.reject(
+                DioException(
+                  requestOptions: options,
+                  response: Response(requestOptions: options, statusCode: 401),
+                ),
+              );
+            },
+          ),
+        );
+        final TmdbRemoteDataSource source = TmdbRemoteDataSource(
+          dio: dio,
+          apiKey: 'private-key',
+        );
+        await expectLater(
+          source.validateKey(),
+          throwsA(isA<TmdbInvalidKeyException>()),
+        );
+        expect(
+          const TmdbInvalidKeyException().toString(),
+          isNot(contains('private-key')),
+        );
+      },
+    );
+
     test('trendingMovies maps results with poster urls and genres', () async {
       final TmdbRemoteDataSource source = TmdbRemoteDataSource(
         dio: mockDio(<String, Map<String, dynamic>>{
@@ -100,12 +140,15 @@ void main() {
       expect(titles[0].tmdbId, 550);
       expect(titles[0].year, 1999);
       expect(titles[0].genre, 'Drama');
-      expect(titles[0].posterUrl,
-          'https://image.tmdb.org/t/p/w500/poster.jpg');
-      expect(titles[0].backdropUrl,
-          'https://image.tmdb.org/t/p/w780/backdrop.jpg');
-      expect(titles[1].posterUrl,
-          'https://image.tmdb.org/t/p/w500/inception.jpg');
+      expect(titles[0].posterUrl, 'https://image.tmdb.org/t/p/w500/poster.jpg');
+      expect(
+        titles[0].backdropUrl,
+        'https://image.tmdb.org/t/p/w780/backdrop.jpg',
+      );
+      expect(
+        titles[1].posterUrl,
+        'https://image.tmdb.org/t/p/w500/inception.jpg',
+      );
       expect(titles[1].backdropUrl, isNull);
     });
 
@@ -144,9 +187,7 @@ void main() {
 
     test('movieDetails includes runtime and top cast', () async {
       final TmdbRemoteDataSource source = TmdbRemoteDataSource(
-        dio: mockDio(<String, Map<String, dynamic>>{
-          '/movie/550': detailsBody,
-        }),
+        dio: mockDio(<String, Map<String, dynamic>>{'/movie/550': detailsBody}),
         apiKey: 'test-key',
       );
       final MediaTitle title = await source.movieDetails(550);
@@ -166,12 +207,17 @@ void main() {
         }),
         apiKey: 'test-key',
       );
-      final MediaTitle? match =
-          await source.bestMatch('Fight Club', year: 1999, isTv: false);
+      final MediaTitle? match = await source.bestMatch(
+        'Fight Club',
+        year: 1999,
+        isTv: false,
+      );
       expect(match, isNotNull);
       expect(match!.tmdbId, 550);
-      final MediaTitle? miss =
-          await source.bestMatch('Nothing Called This', isTv: false);
+      final MediaTitle? miss = await source.bestMatch(
+        'Nothing Called This',
+        isTv: false,
+      );
       expect(miss, isNotNull);
       expect(miss!.title, 'Fight Club');
     });

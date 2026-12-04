@@ -6,6 +6,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:netflux/app.dart';
 import 'package:netflux/features/library/data/datasources/library_local_datasource.dart';
 import 'package:netflux/features/library/presentation/providers/library_providers.dart';
+import 'package:netflux/features/splash/presentation/pages/netflux_splash_screen.dart';
+import 'package:netflux/features/tv/presentation/pages/tv_shell.dart';
 
 void main() {
   const MethodChannel tvChannel = MethodChannel('netflux/tv');
@@ -13,10 +15,7 @@ void main() {
 
   setUp(() {
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-        .setMockMethodCallHandler(
-      tvChannel,
-      (MethodCall call) async => false,
-    );
+        .setMockMethodCallHandler(tvChannel, (MethodCall call) async => false);
     testDb = LibraryDatabase.forTesting(NativeDatabase.memory());
   });
 
@@ -28,28 +27,46 @@ void main() {
 
   ProviderScope pumpApp() {
     return ProviderScope(
-      overrides: [
-        libraryDatabaseProvider.overrideWith((Ref ref) => testDb),
-      ],
+      overrides: [libraryDatabaseProvider.overrideWith((Ref ref) => testDb)],
       child: const NetfluxApp(),
     );
   }
 
   testWidgets('Netflux app shows the Home screen', (WidgetTester tester) async {
     await tester.pumpWidget(pumpApp());
+    expect(find.byType(NetfluxSplashScreen), findsOneWidget);
+    expect(find.text('Trending Now'), findsNothing);
     await tester.pumpAndSettle();
 
+    expect(find.byType(NetfluxSplashScreen), findsNothing);
     expect(find.text('NETFLUX'), findsOneWidget);
-    expect(find.text('Trending Now'), findsOneWidget);
-    expect(
-      find.text('Continue Watching'),
-      findsNothing,
-    );
+    expect(find.text('Trending Now'), findsNothing);
+    expect(find.text('Your library is empty'), findsOneWidget);
+    expect(find.text('Continue Watching'), findsNothing);
     expect(find.text('My List'), findsWidgets);
     expect(find.byIcon(Icons.home), findsOneWidget);
     expect(find.byIcon(Icons.search), findsOneWidget);
     expect(find.byIcon(Icons.download), findsOneWidget);
     expect(find.byIcon(Icons.bookmark), findsOneWidget);
+  });
+
+  testWidgets('Splash opens the TV shell on a television', (
+    WidgetTester tester,
+  ) async {
+    tester.view.physicalSize = const Size(1920, 1080);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(tvChannel, (MethodCall call) async => true);
+
+    await tester.pumpWidget(pumpApp());
+    expect(find.byType(NetfluxSplashScreen), findsOneWidget);
+    await tester.pumpAndSettle();
+
+    expect(find.byType(NetfluxSplashScreen), findsNothing);
+    expect(find.byType(TvShell), findsOneWidget);
+    expect(find.byType(PhoneShell), findsNothing);
   });
 
   testWidgets('My List tab shows the empty state', (WidgetTester tester) async {
@@ -62,7 +79,9 @@ void main() {
     expect(find.text('Your list is empty'), findsOneWidget);
   });
 
-  testWidgets('Downloads tab shows the empty state', (WidgetTester tester) async {
+  testWidgets('Downloads tab shows the empty state', (
+    WidgetTester tester,
+  ) async {
     await tester.pumpWidget(pumpApp());
     await tester.pumpAndSettle();
 
@@ -70,5 +89,6 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('No downloads yet'), findsOneWidget);
+    expect(find.byType(NetfluxSplashScreen), findsNothing);
   });
 }

@@ -12,9 +12,10 @@ import '../theme/app_text_styles.dart';
 import 'title_details_sheet.dart';
 
 class HeroBanner extends ConsumerWidget {
-  const HeroBanner({required this.title, super.key});
+  const HeroBanner({required this.title, this.onPlay, super.key});
 
   final MediaTitle title;
+  final VoidCallback? onPlay;
 
   Color get _fallbackColor => Color(title.posterColor ?? 0xFF2A2A2A);
 
@@ -99,8 +100,17 @@ class HeroBanner extends ConsumerWidget {
                     overflow: TextOverflow.ellipsis,
                   ),
                   const SizedBox(height: AppSpacing.md),
-                  Row(
+                  Wrap(
+                    spacing: AppSpacing.sm,
+                    runSpacing: AppSpacing.sm,
                     children: <Widget>[
+                      if (onPlay != null) ...<Widget>[
+                        ElevatedButton.icon(
+                          onPressed: onPlay,
+                          icon: const Icon(Icons.play_arrow),
+                          label: const Text('Play'),
+                        ),
+                      ],
                       if (title.tmdbId != null)
                         ElevatedButton.icon(
                           onPressed: () => ref
@@ -127,8 +137,6 @@ class HeroBanner extends ConsumerWidget {
                             style: AppTextStyles.button,
                           ),
                         ),
-                      if (title.tmdbId != null)
-                        const SizedBox(width: AppSpacing.md),
                       OutlinedButton(
                         onPressed: () => showTitleDetails(context, title),
                         style: OutlinedButton.styleFrom(
