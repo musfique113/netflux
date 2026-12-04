@@ -1,0 +1,45 @@
+import 'package:material_ui/material_ui.dart';
+
+import '../constants/demo_titles.dart';
+import '../theme/app_spacing.dart';
+import 'poster_card.dart';
+import 'section_header.dart';
+
+class ContentRow extends StatelessWidget {
+  const ContentRow({
+    required this.title,
+    required this.titles,
+    this.onSeeAll,
+    super.key,
+  });
+
+  final String title;
+  final List<DemoTitle> titles;
+  final VoidCallback? onSeeAll;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: <Widget>[
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
+          child: SectionHeader(title: title, onSeeAll: onSeeAll),
+        ),
+        const SizedBox(height: AppSpacing.sm),
+        SizedBox(
+          height: 232,
+          child: ListView.separated(
+            scrollDirection: Axis.horizontal,
+            padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
+            itemCount: titles.length,
+            separatorBuilder: (_, _) => const SizedBox(width: AppSpacing.md),
+            itemBuilder: (BuildContext context, int index) {
+              return PosterCard(title: titles[index]);
+            },
+          ),
+        ),
+      ],
+    );
+  }
+}

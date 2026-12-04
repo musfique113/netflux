@@ -1,0 +1,122 @@
+# Netflux
+
+A personal media library and player with a Netflix / Prime Video-style
+experience. Browse your own downloaded movies and TV shows, track watch
+progress, and sync it across devices.
+
+M0 is the app shell only: navigation, design system, and demo content.
+Playback, TMDB metadata, local file import, and sync arrive in later
+milestones.
+
+## Status
+
+- M0 — App shell, design system, demo rows, working My List state
+- M1 — Local library: file import, filename parsing, TMDB matching
+- M2 — Player: media_kit, audio/subtitle tracks, speed, resume, PiP
+- M3 — Progress and discovery: Continue Watching, history, watchlist
+- M4 — Android TV layouts and D-pad navigation
+- M5 — Sync: Firebase Auth + Firestore
+- M6 — Desktop and iOS polish
+
+## Tech stack
+
+- Flutter 3.50.1 (latest stable)
+- flutter_riverpod 3.5.0 for state management
+- Clean architecture: `lib/core` + `lib/features`, one use case per file
+- Playback (M2): media_kit
+- Local database (M1): Drift (SQLite)
+- Metadata (M1): TMDB API
+- Sync (M5): Firebase Auth + Firestore
+
+## Folder structure
+
+```
+lib/
+  main.dart
+  app.dart
+  core/
+    constants/      demo data (M0 only, replaced by real data in M1)
+    providers/      Riverpod providers for shell state
+    theme/          design tokens: colors, text styles, spacing, ThemeData
+    widgets/        reusable UI: poster card, content row, hero banner,
+                    section header, empty state, title details sheet
+  features/
+    home/           presentation/pages/home_page.dart
+    search/         presentation/pages/search_page.dart
+    downloads/      presentation/pages/downloads_page.dart
+    mylist/         presentation/pages/mylist_page.dart
+```
+
+Each feature follows clean architecture as it grows:
+
+```
+features/<name>/
+  domain/
+    entities/
+    repositories/
+    usecases/       one use case per file, pure Dart, no Flutter imports
+  data/
+    models/
+    datasources/
+    repositories/
+  presentation/
+    pages/
+    widgets/
+    providers/
+```
+
+Layer rules: presentation depends on domain, data implements domain
+contracts, domain depends on nothing. No code comments anywhere in the
+codebase by project convention.
+
+## Design system
+
+Netflix-dark tokens in `lib/core/theme/`:
+
+- Background `#141414`, surface `#1F1F1F`, cards `#2A2A2A`
+- Accent red `#E50914`
+- Primary text white, secondary text `#B3B3B3`
+
+Reusable widgets live in `lib/core/widgets/` and every screen is built
+from them, so phone, TV, and desktop stay consistent.
+
+## TMDB API key
+
+The TMDB key is never committed to the repo. Pass it at build time:
+
+```sh
+flutter build apk --release --dart-define TMDB_API_KEY=<your key>
+```
+
+The app reads it with `const String.fromEnvironment('TMDB_API_KEY')`.
+M1 wires the TMDB client; M0 does not call the network at all.
+
+## Firebase (M5)
+
+Sync uses Firebase Auth + Firestore. Configuration files
+(`google-services.json`, `GoogleService-Info.plist`) are added in M5 and
+are never committed.
+
+## Build
+
+```sh
+export PATH="$HOME/workspace/flutter/bin:$PATH"
+export JAVA_HOME="$HOME/workspace/android-sdk/jdk-17"
+export ANDROID_HOME="$HOME/workspace/android-sdk"
+export JAVA_TOOL_OPTIONS="-Djava.net.preferIPv4Stack=true"
+export GRADLE_USER_HOME="$HOME/workspace/.gradle"
+gradle --stop
+flutter build apk --release
+```
+
+The sandbox Gradle setup needs the local Maven mirror
+(`~/workspace/maven-mirror/mirror.py` on 127.0.0.1:18089) and the init
+script in the Gradle home. If a VM replacement wiped it, run
+`~/workspace/gradle-env/restore.sh` first.
+
+## Tests
+
+```sh
+flutter analyze
+flutter test
+```
