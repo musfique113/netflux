@@ -13,10 +13,7 @@ class ProgressMergeResult {
 }
 
 class WatchlistMergeResult {
-  const WatchlistMergeResult({
-    required this.upsert,
-    required this.deleteLocal,
-  });
+  const WatchlistMergeResult({required this.upsert, required this.deleteLocal});
 
   final List<RemoteWatchlistEntry> upsert;
   final List<WatchlistEntry> deleteLocal;
@@ -28,8 +25,7 @@ class SyncMerge {
     required List<RemoteProgress> remote,
     required DateTime lastSyncAt,
   }) {
-    final Map<int, PlaybackProgress> localByFile =
-        <int, PlaybackProgress>{
+    final Map<int, PlaybackProgress> localByFile = <int, PlaybackProgress>{
       for (final PlaybackProgress p in local) p.mediaFileId: p,
     };
     final Map<int, RemoteProgress> remoteByFile = <int, RemoteProgress>{
@@ -39,8 +35,7 @@ class SyncMerge {
     final List<int> deleteLocalIds = <int>[];
     for (final RemoteProgress r in remote) {
       final PlaybackProgress? existing = localByFile[r.mediaFileId];
-      if (existing == null ||
-          r.updatedAt.isAfter(existing.updatedAt)) {
+      if (existing == null || r.updatedAt.isAfter(existing.updatedAt)) {
         upsert.add(r);
       }
     }
@@ -50,10 +45,7 @@ class SyncMerge {
         deleteLocalIds.add(p.mediaFileId);
       }
     }
-    return ProgressMergeResult(
-      upsert: upsert,
-      deleteLocalIds: deleteLocalIds,
-    );
+    return ProgressMergeResult(upsert: upsert, deleteLocalIds: deleteLocalIds);
   }
 
   static WatchlistMergeResult mergeWatchlist({
@@ -66,8 +58,8 @@ class SyncMerge {
     };
     final Map<String, RemoteWatchlistEntry> remoteByKey =
         <String, RemoteWatchlistEntry>{
-      for (final RemoteWatchlistEntry e in remote) _remoteKey(e): e,
-    };
+          for (final RemoteWatchlistEntry e in remote) _remoteKey(e): e,
+        };
     final List<RemoteWatchlistEntry> upsert = <RemoteWatchlistEntry>[];
     final List<WatchlistEntry> deleteLocal = <WatchlistEntry>[];
     for (final RemoteWatchlistEntry r in remote) {

@@ -32,14 +32,12 @@ void main() {
   group('PlaybackPreferences volume', () {
     test('round-trips through JSON and defaults to full volume', () {
       const PlaybackPreferences prefs = PlaybackPreferences(volume: 0.6);
-      final PlaybackPreferences restored =
-          PlaybackPreferences.fromJson(prefs.toJson());
+      final PlaybackPreferences restored = PlaybackPreferences.fromJson(
+        prefs.toJson(),
+      );
       expect(restored.volume, 0.6);
       expect(restored.rate, prefs.rate);
-      expect(
-        PlaybackPreferences.fromJson(<String, dynamic>{}).volume,
-        1.0,
-      );
+      expect(PlaybackPreferences.fromJson(<String, dynamic>{}).volume, 1.0);
     });
   });
 }

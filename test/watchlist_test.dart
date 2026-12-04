@@ -23,18 +23,13 @@ class _FakeWatchlistRepository implements WatchlistRepository {
   @override
   Future<bool> isWatchlisted(int tmdbId, MediaType mediaType) async =>
       entries.any(
-        (WatchlistEntry e) =>
-            e.tmdbId == tmdbId && e.mediaType == mediaType,
+        (WatchlistEntry e) => e.tmdbId == tmdbId && e.mediaType == mediaType,
       );
 
   @override
-  Future<void> removeFromWatchlist(
-    int tmdbId,
-    MediaType mediaType,
-  ) async {
+  Future<void> removeFromWatchlist(int tmdbId, MediaType mediaType) async {
     entries.removeWhere(
-      (WatchlistEntry e) =>
-          e.tmdbId == tmdbId && e.mediaType == mediaType,
+      (WatchlistEntry e) => e.tmdbId == tmdbId && e.mediaType == mediaType,
     );
   }
 }
@@ -52,18 +47,15 @@ WatchlistEntry _entry(int tmdbId, MediaType type) {
 void main() {
   group('ToggleWatchlist', () {
     test('adds an entry that is not saved and returns true', () async {
-      final _FakeWatchlistRepository repository =
-          _FakeWatchlistRepository();
+      final _FakeWatchlistRepository repository = _FakeWatchlistRepository();
       final ToggleWatchlist toggle = ToggleWatchlist(repository);
       final bool saved = await toggle(_entry(550, MediaType.movie));
       expect(saved, isTrue);
       expect(repository.entries.length, 1);
     });
 
-    test('removes an entry that is already saved and returns false',
-        () async {
-      final _FakeWatchlistRepository repository =
-          _FakeWatchlistRepository();
+    test('removes an entry that is already saved and returns false', () async {
+      final _FakeWatchlistRepository repository = _FakeWatchlistRepository();
       final ToggleWatchlist toggle = ToggleWatchlist(repository);
       await toggle(_entry(550, MediaType.movie));
       final bool saved = await toggle(_entry(550, MediaType.movie));
@@ -71,10 +63,8 @@ void main() {
       expect(repository.entries, isEmpty);
     });
 
-    test('movie and tv with the same tmdb id are separate entries',
-        () async {
-      final _FakeWatchlistRepository repository =
-          _FakeWatchlistRepository();
+    test('movie and tv with the same tmdb id are separate entries', () async {
+      final _FakeWatchlistRepository repository = _FakeWatchlistRepository();
       final ToggleWatchlist toggle = ToggleWatchlist(repository);
       await toggle(_entry(100, MediaType.movie));
       await toggle(_entry(100, MediaType.tv));
@@ -84,12 +74,10 @@ void main() {
 
   group('GetWatchlist', () {
     test('returns entries in insertion order', () async {
-      final _FakeWatchlistRepository repository =
-          _FakeWatchlistRepository();
+      final _FakeWatchlistRepository repository = _FakeWatchlistRepository();
       await repository.addToWatchlist(_entry(1, MediaType.movie));
       await repository.addToWatchlist(_entry(2, MediaType.tv));
-      final List<WatchlistEntry> entries =
-          await GetWatchlist(repository)();
+      final List<WatchlistEntry> entries = await GetWatchlist(repository)();
       expect(entries.map((WatchlistEntry e) => e.tmdbId), <int>[1, 2]);
     });
   });

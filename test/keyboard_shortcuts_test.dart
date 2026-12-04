@@ -119,10 +119,7 @@ void main() {
       );
       expect(
         resolvePlayerShortcut(
-          down(
-            LogicalKeyboardKey.bracketLeft,
-            PhysicalKeyboardKey.bracketLeft,
-          ),
+          down(LogicalKeyboardKey.bracketLeft, PhysicalKeyboardKey.bracketLeft),
           textFieldFocused: false,
         ),
         PlayerShortcutAction.speedDown,
@@ -253,8 +250,9 @@ void main() {
       await tester.pumpAndSettle();
     }
 
-    testWidgets('dispatches player actions for keyboard input',
-        (WidgetTester tester) async {
+    testWidgets('dispatches player actions for keyboard input', (
+      WidgetTester tester,
+    ) async {
       final List<PlayerShortcutAction> seen = <PlayerShortcutAction>[];
       await pumpShortcuts(tester, seen);
       await tester.sendKeyEvent(LogicalKeyboardKey.space);
@@ -282,8 +280,9 @@ void main() {
       ]);
     });
 
-    testWidgets('does not fire while a text field is focused',
-        (WidgetTester tester) async {
+    testWidgets('does not fire while a text field is focused', (
+      WidgetTester tester,
+    ) async {
       final List<PlayerShortcutAction> seen = <PlayerShortcutAction>[];
       await tester.pumpWidget(
         MaterialApp(
@@ -307,8 +306,7 @@ void main() {
   });
 
   group('ShellShortcuts widget', () {
-    testWidgets('Ctrl+K and slash focus search',
-        (WidgetTester tester) async {
+    testWidgets('Ctrl+K and slash focus search', (WidgetTester tester) async {
       final List<ShellShortcutAction> seen = <ShellShortcutAction>[];
       await tester.pumpWidget(
         MaterialApp(

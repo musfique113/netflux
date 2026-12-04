@@ -3,11 +3,7 @@ import '../../../library/domain/entities/media_title.dart';
 import 'playback_progress.dart';
 
 class HistoryItem {
-  const HistoryItem({
-    required this.file,
-    required this.progress,
-    this.title,
-  });
+  const HistoryItem({required this.file, required this.progress, this.title});
 
   final MediaFile file;
   final PlaybackProgress progress;

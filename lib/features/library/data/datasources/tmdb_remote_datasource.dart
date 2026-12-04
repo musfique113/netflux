@@ -1,6 +1,7 @@
 import 'package:dio/dio.dart';
 
 import '../../domain/entities/media_title.dart';
+import '../../domain/entities/upcoming_item.dart';
 import '../models/tmdb_models.dart';
 
 class TmdbException implements Exception {
@@ -18,6 +19,11 @@ class TmdbNoKeyException extends TmdbException {
 
 class TmdbInvalidKeyException extends TmdbException {
   const TmdbInvalidKeyException() : super('TMDB API key is invalid');
+}
+
+class TmdbRateLimitException extends TmdbException {
+  const TmdbRateLimitException()
+    : super('TMDB rate limit reached. Please try again shortly.');
 }
 
 class _CacheEntry {
@@ -73,24 +79,41 @@ class TmdbRemoteDataSource {
         DateTime.now().difference(cached.fetchedAt) < _cacheTtl) {
       return cached.data;
     }
-    try {
-      final Response<Map<String, dynamic>> response = await _dio
-          .get<Map<String, dynamic>>(path, queryParameters: allQuery);
-      final Map<String, dynamic> data = response.data ?? <String, dynamic>{};
-      _cache[cacheKey] = _CacheEntry(data, DateTime.now());
-      return data;
-    } on DioException catch (error) {
-      if (error.response?.statusCode == 401 ||
-          error.response?.statusCode == 403) {
-        throw const TmdbInvalidKeyException();
+    for (int attempt = 0; attempt < 2; attempt++) {
+      try {
+        final Response<Map<String, dynamic>> response = await _dio
+            .get<Map<String, dynamic>>(path, queryParameters: allQuery);
+        final Map<String, dynamic> data = response.data ?? <String, dynamic>{};
+        _cache[cacheKey] = _CacheEntry(data, DateTime.now());
+        return data;
+      } on DioException catch (error) {
+        final int? statusCode = error.response?.statusCode;
+        if (statusCode == 401 || statusCode == 403) {
+          throw const TmdbInvalidKeyException();
+        }
+        if (statusCode == 429) {
+          if (attempt == 0) {
+            final String? retryHeader = error.response?.headers.value(
+              'retry-after',
+            );
+            final int seconds = (int.tryParse(retryHeader ?? '') ?? 1).clamp(
+              1,
+              3,
+            );
+            await Future<void>.delayed(Duration(seconds: seconds));
+            continue;
+          }
+          throw const TmdbRateLimitException();
+        }
+        throw TmdbException(
+          error.response?.data is Map
+              ? (error.response?.data as Map)['status_message']?.toString() ??
+                    'TMDB request failed'
+              : 'TMDB request failed',
+        );
       }
-      throw TmdbException(
-        error.response?.data is Map
-            ? (error.response?.data as Map)['status_message']?.toString() ??
-                  'TMDB request failed'
-            : 'TMDB request failed',
-      );
     }
+    throw const TmdbException('TMDB request failed');
   }
 
   Future<List<MediaTitle>> _list(
@@ -193,37 +216,49 @@ class TmdbRemoteDataSource {
     return combined;
   }
 
-  Future<List<MediaTitle>> search(String query) async {
-    final Map<int, String> movieGenres = await _genreNames(MediaType.movie);
-    final Map<int, String> tvGenres = await _genreNames(MediaType.tv);
-    final Map<String, dynamic> movieData = await _get(
-      '/search/movie',
-      query: <String, dynamic>{'query': query, 'page': 1},
-    );
-    final Map<String, dynamic> tvData = await _get(
-      '/search/tv',
-      query: <String, dynamic>{'query': query, 'page': 1},
-    );
+  Future<List<MediaTitle>> search(
+    String query, {
+    int? year,
+    MediaType? mediaType,
+  }) async {
     final List<MediaTitle> results = <MediaTitle>[];
-    for (final dynamic item
-        in movieData['results'] as List<dynamic>? ?? <dynamic>[]) {
-      results.add(
-        tmdbSummaryToTitle(
-          item as Map<String, dynamic>,
-          MediaType.movie,
-          movieGenres,
-        ),
+    if (mediaType == null || mediaType == MediaType.movie) {
+      final Map<int, String> movieGenres = await _genreNames(MediaType.movie);
+      final Map<String, dynamic> movieData = await _get(
+        '/search/movie',
+        query: <String, dynamic>{'query': query, 'page': 1, 'year': ?year},
       );
+      for (final dynamic item
+          in movieData['results'] as List<dynamic>? ?? <dynamic>[]) {
+        results.add(
+          tmdbSummaryToTitle(
+            item as Map<String, dynamic>,
+            MediaType.movie,
+            movieGenres,
+          ),
+        );
+      }
     }
-    for (final dynamic item
-        in tvData['results'] as List<dynamic>? ?? <dynamic>[]) {
-      results.add(
-        tmdbSummaryToTitle(
-          item as Map<String, dynamic>,
-          MediaType.tv,
-          tvGenres,
-        ),
+    if (mediaType == null || mediaType == MediaType.tv) {
+      final Map<int, String> tvGenres = await _genreNames(MediaType.tv);
+      final Map<String, dynamic> tvData = await _get(
+        '/search/tv',
+        query: <String, dynamic>{
+          'query': query,
+          'page': 1,
+          'first_air_date_year': ?year,
+        },
       );
+      for (final dynamic item
+          in tvData['results'] as List<dynamic>? ?? <dynamic>[]) {
+        results.add(
+          tmdbSummaryToTitle(
+            item as Map<String, dynamic>,
+            MediaType.tv,
+            tvGenres,
+          ),
+        );
+      }
     }
     return results;
   }
@@ -281,6 +316,61 @@ class TmdbRemoteDataSource {
               TmdbEpisode.fromJson(episode as Map<String, dynamic>),
         )
         .toList();
+  }
+
+  Future<List<UpcomingItem>> upcomingMovies() async {
+    final Map<int, String> genres = await _genreNames(MediaType.movie);
+    final Map<String, dynamic> data = await _get(
+      '/movie/upcoming',
+      query: <String, dynamic>{'page': 1},
+    );
+    final List<dynamic> results =
+        data['results'] as List<dynamic>? ?? <dynamic>[];
+    return results.map((dynamic raw) {
+      final Map<String, dynamic> item = raw as Map<String, dynamic>;
+      final MediaTitle mapped = tmdbSummaryToTitle(
+        item,
+        MediaType.movie,
+        genres,
+      );
+      return UpcomingItem(
+        kind: UpcomingKind.movieRelease,
+        title: mapped.title,
+        tmdbId: mapped.tmdbId ?? 0,
+        mediaType: MediaType.movie,
+        posterUrl: mapped.posterUrl,
+        backdropUrl: mapped.backdropUrl,
+        airDate: mapped.releaseDate,
+        overview: mapped.overview,
+      );
+    }).toList();
+  }
+
+  Future<UpcomingItem?> tvNextEpisodeToAir(
+    int tmdbId, {
+    bool inLocalLibrary = false,
+  }) async {
+    final Map<String, dynamic> data = await _get('/tv/$tmdbId');
+    final Map<String, dynamic>? nextEp =
+        data['next_episode_to_air'] as Map<String, dynamic>?;
+    if (nextEp == null) return null;
+    final String? airDate = nextEp['air_date'] as String?;
+    return UpcomingItem(
+      kind: UpcomingKind.tvEpisode,
+      title: (data['name'] as String?) ?? 'Unknown series',
+      tmdbId: tmdbId,
+      mediaType: MediaType.tv,
+      posterUrl: tmdbPosterUrl(data['poster_path'] as String?),
+      backdropUrl:
+          tmdbBackdropUrl(nextEp['still_path'] as String?) ??
+          tmdbBackdropUrl(data['backdrop_path'] as String?),
+      airDate: airDate != null && airDate.isNotEmpty ? airDate : null,
+      seasonNumber: nextEp['season_number'] as int?,
+      episodeNumber: nextEp['episode_number'] as int?,
+      episodeName: nextEp['name'] as String?,
+      overview: (nextEp['overview'] as String?) ?? '',
+      inLocalLibrary: inLocalLibrary,
+    );
   }
 
   Future<MediaTitle?> bestMatch(

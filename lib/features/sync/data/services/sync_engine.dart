@@ -21,18 +21,14 @@ class SyncEngine {
   SyncEngine({
     required AuthRepository authRepository,
     required SyncRemoteRepository remoteRepository,
-    required LibraryDatabase database,
-    required PlaybackRepository playbackRepository,
-    required WatchlistRepository watchlistRepository,
-    required PlaybackPreferencesStore preferencesStore,
+    required this._database,
+    required this._playbackRepository,
+    required this._watchlistRepository,
+    required this._preferencesStore,
     required SyncMetadataStore metadataStore,
-  })  : _auth = authRepository,
-        _remote = remoteRepository,
-        _database = database,
-        _playbackRepository = playbackRepository,
-        _watchlistRepository = watchlistRepository,
-        _preferencesStore = preferencesStore,
-        _metadata = metadataStore;
+  }) : _auth = authRepository,
+       _remote = remoteRepository,
+       _metadata = metadataStore;
 
   final AuthRepository _auth;
   final SyncRemoteRepository _remote;
@@ -42,8 +38,7 @@ class SyncEngine {
   final PlaybackPreferencesStore _preferencesStore;
   final SyncMetadataStore _metadata;
 
-  static final DateTime _epoch =
-      DateTime.fromMillisecondsSinceEpoch(0);
+  static final DateTime _epoch = DateTime.fromMillisecondsSinceEpoch(0);
 
   bool get isEnabled => SyncConfig.enabled;
 
@@ -76,8 +71,7 @@ class SyncEngine {
     if (!isEnabled) {
       return;
     }
-    final RemoteWatchlistEntry remote =
-        RemoteWatchlistEntry.fromEntry(entry);
+    final RemoteWatchlistEntry remote = RemoteWatchlistEntry.fromEntry(entry);
     await _database.enqueueSyncOp(
       'watchlist:${entry.tmdbId}:${entry.mediaType.name}',
       SyncOpKind.watchlistAdd.name,
@@ -85,20 +79,14 @@ class SyncEngine {
     );
   }
 
-  Future<void> enqueueWatchlistRemove(
-    int tmdbId,
-    String mediaType,
-  ) async {
+  Future<void> enqueueWatchlistRemove(int tmdbId, String mediaType) async {
     if (!isEnabled) {
       return;
     }
     await _database.enqueueSyncOp(
       'watchlist:$tmdbId:$mediaType',
       SyncOpKind.watchlistRemove.name,
-      jsonEncode(<String, dynamic>{
-        'tmdbId': tmdbId,
-        'mediaType': mediaType,
-      }),
+      jsonEncode(<String, dynamic>{'tmdbId': tmdbId, 'mediaType': mediaType}),
     );
   }
 
@@ -175,10 +163,7 @@ class SyncEngine {
         jsonDecode(op.payload) as Map<String, dynamic>;
     switch (kind) {
       case SyncOpKind.progress:
-        await _remote.putProgress(
-          uid,
-          RemoteProgress.fromJson(json),
-        );
+        await _remote.putProgress(uid, RemoteProgress.fromJson(json));
       case SyncOpKind.progressDelete:
         await _remote.deleteProgress(
           uid,
@@ -196,20 +181,17 @@ class SyncEngine {
           json['mediaType'] as String? ?? 'movie',
         );
       case SyncOpKind.preferences:
-        await _remote.putPreferences(
-          uid,
-          RemotePreferences.fromJson(json),
-        );
+        await _remote.putPreferences(uid, RemotePreferences.fromJson(json));
     }
   }
 
   Future<void> _pull(String uid) async {
-    final DateTime lastSyncAt =
-        await _metadata.lastSyncAt() ?? _epoch;
-    final List<RemoteProgress> remoteProgress =
-        await _remote.fetchProgress(uid);
-    final List<PlaybackProgress> localProgress =
-        await _playbackRepository.allProgress();
+    final DateTime lastSyncAt = await _metadata.lastSyncAt() ?? _epoch;
+    final List<RemoteProgress> remoteProgress = await _remote.fetchProgress(
+      uid,
+    );
+    final List<PlaybackProgress> localProgress = await _playbackRepository
+        .allProgress();
     final ProgressMergeResult progressResult = SyncMerge.mergeProgress(
       local: localProgress,
       remote: remoteProgress,
@@ -226,20 +208,15 @@ class SyncEngine {
     };
     for (final PlaybackProgress local in localProgress) {
       final RemoteProgress? remote = remoteByFile[local.mediaFileId];
-      if (remote != null &&
-          local.updatedAt.isAfter(remote.updatedAt)) {
-        await _remote.putProgress(
-          uid,
-          RemoteProgress.fromProgress(local),
-        );
+      if (remote != null && local.updatedAt.isAfter(remote.updatedAt)) {
+        await _remote.putProgress(uid, RemoteProgress.fromProgress(local));
       }
     }
-    final List<RemoteWatchlistEntry> remoteWatchlist =
-        await _remote.fetchWatchlist(uid);
-    final List<WatchlistEntry> localWatchlist =
-        await _watchlistRepository.getWatchlist();
-    final WatchlistMergeResult watchlistResult =
-        SyncMerge.mergeWatchlist(
+    final List<RemoteWatchlistEntry> remoteWatchlist = await _remote
+        .fetchWatchlist(uid);
+    final List<WatchlistEntry> localWatchlist = await _watchlistRepository
+        .getWatchlist();
+    final WatchlistMergeResult watchlistResult = SyncMerge.mergeWatchlist(
       local: localWatchlist,
       remote: remoteWatchlist,
       lastSyncAt: lastSyncAt,
@@ -253,25 +230,18 @@ class SyncEngine {
         entry.mediaType,
       );
     }
-    final RemotePreferences? remotePrefs =
-        await _remote.fetchPreferences(uid);
+    final RemotePreferences? remotePrefs = await _remote.fetchPreferences(uid);
     final DateTime localPrefsAt =
         await _metadata.preferencesUpdatedAt() ?? _epoch;
-    if (remotePrefs != null &&
-        remotePrefs.updatedAt.isAfter(localPrefsAt)) {
+    if (remotePrefs != null && remotePrefs.updatedAt.isAfter(localPrefsAt)) {
       await _preferencesStore.save(remotePrefs.preferences);
       await _metadata.setPreferencesUpdatedAt(remotePrefs.updatedAt);
     } else if (localPrefsAt.isAfter(_epoch) &&
-        (remotePrefs == null ||
-            localPrefsAt.isAfter(remotePrefs.updatedAt))) {
-      final PlaybackPreferences localPrefs =
-          await _preferencesStore.load();
+        (remotePrefs == null || localPrefsAt.isAfter(remotePrefs.updatedAt))) {
+      final PlaybackPreferences localPrefs = await _preferencesStore.load();
       await _remote.putPreferences(
         uid,
-        RemotePreferences(
-          preferences: localPrefs,
-          updatedAt: localPrefsAt,
-        ),
+        RemotePreferences(preferences: localPrefs, updatedAt: localPrefsAt),
       );
     }
   }

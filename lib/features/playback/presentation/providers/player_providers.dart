@@ -4,34 +4,38 @@ import 'dart:io';
 import 'package:floating/floating.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../../core/device/desktop_window.dart';
 import '../../../library/domain/entities/media_file.dart';
 import '../../../library/domain/entities/media_title.dart';
 import '../../../library/presentation/providers/library_providers.dart';
-import '../../../sync/presentation/providers/sync_providers.dart';
+import '../../../profiles/presentation/providers/profile_providers.dart';
 import '../../../sync/data/datasources/sync_config.dart';
-import '../../../../core/device/desktop_window.dart';
+import '../../../sync/presentation/providers/sync_providers.dart';
+import '../../data/repositories/playback_repository_impl.dart';
+import '../../data/services/media_kit_player_service.dart';
+import '../../data/services/playback_preferences_store.dart';
 import '../../domain/entities/continue_watching_item.dart';
 import '../../domain/entities/history_item.dart';
 import '../../domain/entities/playback_progress.dart';
 import '../../domain/entities/playback_state.dart';
 import '../../domain/entities/track_info.dart';
+import '../../domain/repositories/playback_repository.dart';
 import '../../domain/services/player_service.dart';
 import '../../domain/usecases/get_continue_watching.dart';
 import '../../domain/usecases/get_playback_history.dart';
 import '../../domain/usecases/get_playback_progress.dart';
 import '../../domain/usecases/save_playback_progress.dart';
 import '../../domain/utils/playback_rates.dart';
-import '../../data/repositories/playback_repository_impl.dart';
-import '../../data/services/media_kit_player_service.dart';
-import '../../data/services/playback_preferences_store.dart';
-import '../../domain/repositories/playback_repository.dart';
 
 final Provider<PlaybackPreferencesStore> playbackPreferencesStoreProvider =
     Provider<PlaybackPreferencesStore>((Ref ref) => PlaybackPreferencesStore());
 
 final Provider<PlaybackRepository> playbackRepositoryProvider =
     Provider<PlaybackRepository>(
-      (Ref ref) => PlaybackRepositoryImpl(ref.watch(libraryDatabaseProvider)),
+      (Ref ref) => PlaybackRepositoryImpl(
+        ref.watch(libraryDatabaseProvider),
+        profileId: ref.watch(activeProfileIdProvider),
+      ),
     );
 
 final Provider<PlayerService> playerServiceProvider = Provider<PlayerService>((
@@ -80,6 +84,7 @@ final Provider<GetAllProgress> getAllProgressProvider =
 final FutureProvider<List<HistoryItem>> playbackHistoryProvider =
     FutureProvider<List<HistoryItem>>((Ref ref) async {
       ref.watch(syncVersionProvider);
+      ref.watch(activeProfileIdProvider);
       final GetPlaybackHistory getHistory = ref.watch(
         getPlaybackHistoryProvider,
       );
@@ -89,6 +94,7 @@ final FutureProvider<List<HistoryItem>> playbackHistoryProvider =
 final FutureProvider<Map<int, PlaybackProgress>> allProgressProvider =
     FutureProvider<Map<int, PlaybackProgress>>((Ref ref) async {
       ref.watch(syncVersionProvider);
+      ref.watch(activeProfileIdProvider);
       final GetAllProgress getAllProgress = ref.watch(getAllProgressProvider);
       return getAllProgress();
     });
@@ -96,6 +102,7 @@ final FutureProvider<Map<int, PlaybackProgress>> allProgressProvider =
 final FutureProvider<Map<int, PlaybackProgress>> titleProgressProvider =
     FutureProvider<Map<int, PlaybackProgress>>((Ref ref) async {
       ref.watch(syncVersionProvider);
+      ref.watch(activeProfileIdProvider);
       final Map<int, PlaybackProgress> byFile = await ref.watch(
         allProgressProvider.future,
       );
@@ -125,6 +132,7 @@ final FutureProvider<Map<int, PlaybackProgress>> titleProgressProvider =
 final FutureProvider<List<ContinueWatchingItem>> continueWatchingProvider =
     FutureProvider<List<ContinueWatchingItem>>((Ref ref) async {
       ref.watch(syncVersionProvider);
+      ref.watch(activeProfileIdProvider);
       final GetContinueWatching getContinueWatching = ref.watch(
         getContinueWatchingProvider,
       );
@@ -141,6 +149,42 @@ final filesForTitleProvider = FutureProvider.family<List<MediaFile>, int>((
   return files.where((MediaFile file) => file.titleId == titleId).toList();
 });
 
+Future<void> markFileWatchedState(
+  WidgetRef ref, {
+  required MediaFile file,
+  required bool watched,
+}) async {
+  final int? fileId = file.id;
+  if (fileId == null) return;
+  final int profileId = ref.read(activeProfileIdProvider);
+  final PlaybackRepository repo = ref.read(playbackRepositoryProvider);
+  final PlaybackProgress? existing = await repo.progressFor(fileId);
+  if (watched) {
+    final int durationMs = existing?.durationMs ?? file.durationMs ?? 1000;
+    final PlaybackProgress progress = PlaybackProgress(
+      profileId: profileId,
+      mediaFileId: fileId,
+      positionMs: durationMs,
+      durationMs: durationMs,
+      completed: true,
+      updatedAt: DateTime.now(),
+    );
+    await repo.saveProgress(progress);
+    if (SyncConfig.isConfigured) {
+      await ref.read(syncEngineProvider).enqueueProgress(progress);
+    }
+  } else {
+    await repo.clearProgress(fileId);
+    if (SyncConfig.isConfigured) {
+      await ref.read(syncEngineProvider).enqueueProgressDelete(fileId);
+    }
+  }
+  ref.invalidate(allProgressProvider);
+  ref.invalidate(titleProgressProvider);
+  ref.invalidate(continueWatchingProvider);
+  ref.invalidate(playbackHistoryProvider);
+}
+
 enum PlayerStatus { idle, loading, ready, error }
 
 class PlayerUiState {
@@ -152,6 +196,7 @@ class PlayerUiState {
     this.resumedFrom,
     this.status = PlayerStatus.idle,
     this.pipAvailable = false,
+    this.errorMessage,
   });
 
   final MediaFile? file;
@@ -161,6 +206,7 @@ class PlayerUiState {
   final Duration? resumedFrom;
   final PlayerStatus status;
   final bool pipAvailable;
+  final String? errorMessage;
 
   PlayerUiState copyWith({
     MediaFile? file,
@@ -170,7 +216,9 @@ class PlayerUiState {
     Duration? resumedFrom,
     PlayerStatus? status,
     bool? pipAvailable,
+    String? errorMessage,
     bool clearResumed = false,
+    bool clearError = false,
   }) {
     return PlayerUiState(
       file: file ?? this.file,
@@ -180,6 +228,7 @@ class PlayerUiState {
       resumedFrom: clearResumed ? null : (resumedFrom ?? this.resumedFrom),
       status: status ?? this.status,
       pipAvailable: pipAvailable ?? this.pipAvailable,
+      errorMessage: clearError ? null : (errorMessage ?? this.errorMessage),
     );
   }
 }
@@ -194,6 +243,12 @@ class PlayerNotifier extends Notifier<PlayerUiState> {
   int _session = 0;
   int _interactions = 0;
   bool _active = false;
+  int _sessionWatchedMs = 0;
+  Duration? _lastObservedPosition;
+  bool _resumedSession = false;
+  bool _wasCompleted = false;
+  int? _lastSavedPositionMs;
+  bool? _lastSavedCompleted;
 
   @override
   PlayerUiState build() {
@@ -229,11 +284,17 @@ class PlayerNotifier extends Notifier<PlayerUiState> {
   }
 
   Future<void> open(MediaFile file, MediaTitle? title) async {
-    if (_active) unawaited(_saveCurrentProgress());
+    if (_active) unawaited(_saveCurrentProgress(force: true));
     final int session = ++_session;
     _active = true;
     _closeFuture = null;
     _interactions = 0;
+    _sessionWatchedMs = 0;
+    _lastObservedPosition = null;
+    _resumedSession = false;
+    _wasCompleted = false;
+    _lastSavedPositionMs = null;
+    _lastSavedCompleted = null;
     _cancelTimers();
     state = PlayerUiState(
       file: file,
@@ -247,8 +308,12 @@ class PlayerNotifier extends Notifier<PlayerUiState> {
           getPlaybackProgressProvider,
         )(file.id!);
         if (!_isCurrent(session)) return;
-        if (saved != null && saved.resumable) {
-          startAt = Duration(milliseconds: saved.positionMs);
+        if (saved != null) {
+          _wasCompleted = saved.completed;
+          if (saved.resumable) {
+            startAt = Duration(milliseconds: saved.positionMs);
+            _resumedSession = true;
+          }
         }
       } catch (_) {
         if (!_isCurrent(session)) return;
@@ -265,8 +330,8 @@ class PlayerNotifier extends Notifier<PlayerUiState> {
           (PlaybackState next) {
             if (_isCurrent(session)) _acceptPlayback(next);
           },
-          onError: (Object _) {
-            if (_isCurrent(session)) _showError();
+          onError: (Object error) {
+            if (_isCurrent(session)) _showError(_errorMessageFor(error));
           },
         );
         await service.open(file, startAt: startAt);
@@ -274,6 +339,7 @@ class PlayerNotifier extends Notifier<PlayerUiState> {
         state = state.copyWith(
           status: PlayerStatus.ready,
           resumedFrom: startAt > Duration.zero ? startAt : null,
+          clearError: true,
         );
         _acceptPlayback(service.currentState);
         if (startAt > Duration.zero) {
@@ -282,11 +348,13 @@ class PlayerNotifier extends Notifier<PlayerUiState> {
           });
         }
         _saveTimer = Timer.periodic(const Duration(seconds: 5), (_) {
-          if (_isCurrent(session)) unawaited(_saveCurrentProgress());
+          if (_isCurrent(session)) {
+            unawaited(_saveCurrentProgress(force: false));
+          }
         });
         _scheduleHide();
-      } catch (_) {
-        if (_isCurrent(session)) _showError();
+      } catch (error) {
+        if (_isCurrent(session)) _showError(_errorMessageFor(error));
       }
     });
     if (!_isCurrent(session) ||
@@ -302,13 +370,37 @@ class PlayerNotifier extends Notifier<PlayerUiState> {
     }
   }
 
-  void _showError() {
+  String _errorMessageFor(Object error) {
+    if (error is FileSystemException) {
+      return 'File is missing or inaccessible. Check folder permissions or rescan.';
+    }
+    return 'Could not play this file. Format may be unsupported or the file is unavailable.';
+  }
+
+  void _showError([String? message]) {
     _hideTimer?.cancel();
-    state = state.copyWith(status: PlayerStatus.error, controlsVisible: true);
+    state = state.copyWith(
+      status: PlayerStatus.error,
+      controlsVisible: true,
+      errorMessage: message ?? 'Could not play this file.',
+    );
   }
 
   void _acceptPlayback(PlaybackState next) {
     final PlaybackState previous = state.playback;
+    if (next.playing && !next.buffering) {
+      if (_lastObservedPosition != null) {
+        final int delta =
+            next.position.inMilliseconds -
+            _lastObservedPosition!.inMilliseconds;
+        if (delta > 0 && delta <= 4000) {
+          _sessionWatchedMs += delta;
+        }
+      }
+      _lastObservedPosition = next.position;
+    } else {
+      _lastObservedPosition = next.position;
+    }
     final bool changed =
         previous.playing != next.playing ||
         previous.buffering != next.buffering ||
@@ -318,12 +410,24 @@ class PlayerNotifier extends Notifier<PlayerUiState> {
       playback: next,
       controlsVisible: keepVisible ? true : null,
     );
+    if (previous.playing && !next.playing) {
+      unawaited(_saveCurrentProgress(force: true));
+    }
+    if (!previous.completed && next.completed) {
+      unawaited(_saveCurrentProgress(force: true));
+    }
     if (changed) _scheduleHide();
   }
 
-  Future<void> _saveCurrentProgress() => _persistProgress(state);
+  Future<void> flushProgress() => _saveCurrentProgress(force: true);
 
-  Future<void> _persistProgress(PlayerUiState snapshot) async {
+  Future<void> _saveCurrentProgress({required bool force}) =>
+      _persistProgress(state, force: force);
+
+  Future<void> _persistProgress(
+    PlayerUiState snapshot, {
+    bool force = false,
+  }) async {
     final MediaFile? file = snapshot.file;
     final PlaybackState playback = snapshot.playback;
     if (file?.id == null ||
@@ -336,20 +440,41 @@ class PlayerNotifier extends Notifier<PlayerUiState> {
       0,
       durationMs,
     );
+    final bool completed =
+        _wasCompleted ||
+        PlaybackMath.canAutoComplete(
+          positionMs: positionMs,
+          durationMs: durationMs,
+          sessionWatchedMs: _sessionWatchedMs,
+          resumed: _resumedSession,
+        );
+    if (!force &&
+        _lastSavedPositionMs == positionMs &&
+        _lastSavedCompleted == completed) {
+      return;
+    }
+    final int profileId = ref.read(activeProfileIdProvider);
     final PlaybackProgress progress = PlaybackProgress(
+      profileId: profileId,
       mediaFileId: file!.id!,
       positionMs: positionMs,
       durationMs: durationMs,
-      completed: PlaybackMath.isCompleted(positionMs, durationMs),
+      completed: completed,
       updatedAt: DateTime.now(),
     );
     try {
       final SavePlaybackProgress save = ref.read(savePlaybackProgressProvider);
       await save(progress);
+      _lastSavedPositionMs = positionMs;
+      _lastSavedCompleted = completed;
+      if (completed) {
+        _wasCompleted = true;
+      }
       if (!ref.mounted) return;
       ref.invalidate(continueWatchingProvider);
       ref.invalidate(playbackHistoryProvider);
       ref.invalidate(titleProgressProvider);
+      ref.invalidate(allProgressProvider);
       if (SyncConfig.isConfigured) {
         await ref.read(syncEngineProvider).enqueueProgress(progress);
       }
@@ -381,7 +506,7 @@ class PlayerNotifier extends Notifier<PlayerUiState> {
           ? service.currentState
           : state.playback,
     );
-    final Future<void> saved = _persistProgress(snapshot);
+    final Future<void> saved = _persistProgress(snapshot, force: true);
     return _closeFuture = () async {
       await _serialize(() async {
         _cancelSubscription();
@@ -461,8 +586,8 @@ class PlayerNotifier extends Notifier<PlayerUiState> {
         _acceptPlayback(service.currentState);
         _scheduleHide();
         if (preferences) unawaited(_enqueuePreferences());
-      } catch (_) {
-        if (_isCurrent(session)) _showError();
+      } catch (error) {
+        if (_isCurrent(session)) _showError(_errorMessageFor(error));
       }
     });
   }
@@ -477,6 +602,7 @@ class PlayerNotifier extends Notifier<PlayerUiState> {
         : duration > Duration.zero && position > duration
         ? duration
         : position;
+    _lastObservedPosition = target;
     return service.seek(target);
   });
 
@@ -488,6 +614,7 @@ class PlayerNotifier extends Notifier<PlayerUiState> {
         : playback.duration > Duration.zero && position > playback.duration
         ? playback.duration
         : position;
+    _lastObservedPosition = target;
     return service.seek(target);
   });
 

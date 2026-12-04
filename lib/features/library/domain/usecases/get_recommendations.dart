@@ -23,10 +23,12 @@ class GetRecommendations {
         if (title.tmdbId != null) title.tmdbId!,
     };
     try {
-      final Map<String, int> movieGenreIds =
-          await _tmdb.genreIdsByName(MediaType.movie);
-      final Map<String, int> tvGenreIds =
-          await _tmdb.genreIdsByName(MediaType.tv);
+      final Map<String, int> movieGenreIds = await _tmdb.genreIdsByName(
+        MediaType.movie,
+      );
+      final Map<String, int> tvGenreIds = await _tmdb.genreIdsByName(
+        MediaType.tv,
+      );
       final List<List<MediaTitle>> lists = <List<MediaTitle>>[];
       for (final String genre in genres) {
         final int? movieId = movieGenreIds[genre.toLowerCase()];

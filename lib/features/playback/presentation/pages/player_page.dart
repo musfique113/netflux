@@ -64,11 +64,18 @@ class _PlayerPageState extends ConsumerState<PlayerPage> {
   bool _playFocusedOnce = false;
   bool _leaving = false;
   late final PlayerNotifier _notifier;
+  late final AppLifecycleListener _lifecycleListener;
 
   @override
   void initState() {
     super.initState();
     _notifier = ref.read(playerControllerProvider.notifier);
+    _lifecycleListener = AppLifecycleListener(
+      onPause: () => unawaited(_notifier.flushProgress()),
+      onInactive: () => unawaited(_notifier.flushProgress()),
+      onHide: () => unawaited(_notifier.flushProgress()),
+      onDetach: () => unawaited(_notifier.flushProgress()),
+    );
     Future<void>.microtask(() async {
       if (mounted) await _notifier.open(widget.file, widget.title);
     });
@@ -76,6 +83,7 @@ class _PlayerPageState extends ConsumerState<PlayerPage> {
 
   @override
   void dispose() {
+    _lifecycleListener.dispose();
     unawaited(_notifier.close());
     _rootFocusNode.dispose();
     _desktopFocusNode.dispose();
@@ -271,9 +279,15 @@ class _PlayerPageState extends ConsumerState<PlayerPage> {
                           size: 48,
                         ),
                         const SizedBox(height: AppSpacing.md),
-                        const Text(
-                          'Could not play this file.',
-                          style: AppTextStyles.body,
+                        Padding(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: AppSpacing.xl,
+                          ),
+                          child: Text(
+                            uiState.errorMessage ?? 'Could not play this file.',
+                            style: AppTextStyles.body,
+                            textAlign: TextAlign.center,
+                          ),
                         ),
                         const SizedBox(height: AppSpacing.md),
                         ElevatedButton(

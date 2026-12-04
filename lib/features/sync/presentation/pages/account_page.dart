@@ -6,6 +6,7 @@ import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/theme/app_text_styles.dart';
 import '../../../../core/utils/date_format.dart';
 import '../../../library/presentation/widgets/tmdb_key_card.dart';
+import '../../../profiles/presentation/widgets/profile_switcher_card.dart';
 import '../../domain/entities/sync_status.dart';
 import '../../domain/entities/sync_user.dart';
 import '../providers/sync_providers.dart';
@@ -22,6 +23,8 @@ class AccountPage extends ConsumerWidget {
       body: ListView(
         padding: const EdgeInsets.all(AppSpacing.lg),
         children: <Widget>[
+          const ProfileSwitcherCard(),
+          const SizedBox(height: AppSpacing.lg),
           const TmdbKeyCard(),
           const SizedBox(height: AppSpacing.lg),
           status.when(
@@ -60,7 +63,39 @@ class AccountPage extends ConsumerWidget {
               style: AppTextStyles.bodySecondary,
             ),
           ),
+          const SizedBox(height: AppSpacing.lg),
+          const _AttributionCard(),
         ],
+      ),
+    );
+  }
+}
+
+class _AttributionCard extends StatelessWidget {
+  const _AttributionCard();
+
+  @override
+  Widget build(BuildContext context) {
+    return const Card(
+      color: AppColors.card,
+      child: Padding(
+        padding: EdgeInsets.all(AppSpacing.lg),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: <Widget>[
+            Text('Metadata & Privacy', style: AppTextStyles.headline),
+            SizedBox(height: AppSpacing.sm),
+            Text(
+              'This product uses the TMDB API but is not endorsed or certified by TMDB. Only title queries are sent to TMDB; your local video files, folders, and viewing history stay on this device.',
+              style: AppTextStyles.bodySecondary,
+            ),
+            SizedBox(height: AppSpacing.xs),
+            Text(
+              'Personal star ratings are stored locally per profile and are not submitted to TMDB.',
+              style: AppTextStyles.caption,
+            ),
+          ],
+        ),
       ),
     );
   }

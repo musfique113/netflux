@@ -14,8 +14,7 @@ class PlaybackPreferencesStore {
       return const PlaybackPreferences();
     }
     try {
-      final Map<String, dynamic> json =
-          jsonDecode(raw) as Map<String, dynamic>;
+      final Map<String, dynamic> json = jsonDecode(raw) as Map<String, dynamic>;
       return PlaybackPreferences.fromJson(json);
     } catch (_) {
       return const PlaybackPreferences();

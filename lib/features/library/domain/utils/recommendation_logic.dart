@@ -3,8 +3,9 @@ import '../entities/media_title.dart';
 List<String> topGenres(List<MediaTitle> watched, {int count = 3}) {
   final Map<String, int> counts = <String, int>{};
   for (final MediaTitle title in watched) {
-    final List<String> genres =
-        title.genres.isNotEmpty ? title.genres : <String>[title.genre];
+    final List<String> genres = title.genres.isNotEmpty
+        ? title.genres
+        : <String>[title.genre];
     for (final String genre in genres) {
       final String name = genre.trim();
       if (name.isEmpty) {
@@ -36,14 +37,12 @@ List<MediaTitle> excludeWatched(
       .toList();
 }
 
-List<MediaTitle> mergeDeduped(
-  List<List<MediaTitle>> lists, {
-  int limit = 12,
-}) {
+List<MediaTitle> mergeDeduped(List<List<MediaTitle>> lists, {int limit = 12}) {
   final List<MediaTitle> merged = <MediaTitle>[];
   final Set<String> seen = <String>{};
-  final List<List<MediaTitle>> queues =
-      lists.map((List<MediaTitle> l) => List<MediaTitle>.of(l)).toList();
+  final List<List<MediaTitle>> queues = lists
+      .map((List<MediaTitle> l) => List<MediaTitle>.of(l))
+      .toList();
   bool added = true;
   while (added && merged.length < limit) {
     added = false;

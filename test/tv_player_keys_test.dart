@@ -99,8 +99,9 @@ void main() {
       await tester.pumpAndSettle();
     }
 
-    testWidgets('dispatches seek and toggle actions for D-pad keys',
-        (WidgetTester tester) async {
+    testWidgets('dispatches seek and toggle actions for D-pad keys', (
+      WidgetTester tester,
+    ) async {
       final List<TvPlayerKeyAction> seen = <TvPlayerKeyAction>[];
       await pumpHandler(tester, seen);
       await tester.sendKeyEvent(LogicalKeyboardKey.arrowLeft);
@@ -187,30 +188,27 @@ void main() {
       await tester.pumpAndSettle();
     }
 
-    testWidgets('speed button cycles to the next rate',
-        (WidgetTester tester) async {
+    testWidgets('speed button cycles to the next rate', (
+      WidgetTester tester,
+    ) async {
       double? selected;
-      await pumpOverlay(
-        tester,
-        onSetRate: (double rate) => selected = rate,
-      );
+      await pumpOverlay(tester, onSetRate: (double rate) => selected = rate);
       await tester.tap(find.text('1.0x'));
       expect(selected, 1.25);
     });
 
-    testWidgets('audio button cycles to the next track',
-        (WidgetTester tester) async {
+    testWidgets('audio button cycles to the next track', (
+      WidgetTester tester,
+    ) async {
       String? selected;
-      await pumpOverlay(
-        tester,
-        onSetAudioTrack: (String id) => selected = id,
-      );
+      await pumpOverlay(tester, onSetAudioTrack: (String id) => selected = id);
       await tester.tap(find.text('eng').first);
       expect(selected, '2');
     });
 
-    testWidgets('subtitle button cycles to the next track',
-        (WidgetTester tester) async {
+    testWidgets('subtitle button cycles to the next track', (
+      WidgetTester tester,
+    ) async {
       String? selected;
       await pumpOverlay(
         tester,
@@ -220,31 +218,35 @@ void main() {
       expect(selected, '3');
     });
 
-    testWidgets('subtitle style button is hidden in TV mode',
-        (WidgetTester tester) async {
+    testWidgets('subtitle style button is hidden in TV mode', (
+      WidgetTester tester,
+    ) async {
       await pumpOverlay(tester);
       expect(find.text('Style'), findsNothing);
     });
 
-    testWidgets('left arrow on the focused play button seeks back ten seconds',
-        (WidgetTester tester) async {
-      Duration? offset;
-      final FocusNode playNode = FocusNode();
-      addTearDown(playNode.dispose);
-      await pumpOverlay(
-        tester,
-        onSeekBy: (Duration value) => offset = value,
-        playButtonFocusNode: playNode,
-      );
-      playNode.requestFocus();
-      await tester.pump();
-      await tester.sendKeyEvent(LogicalKeyboardKey.arrowLeft);
-      await tester.pump();
-      expect(offset, const Duration(seconds: -10));
-    });
+    testWidgets(
+      'left arrow on the focused play button seeks back ten seconds',
+      (WidgetTester tester) async {
+        Duration? offset;
+        final FocusNode playNode = FocusNode();
+        addTearDown(playNode.dispose);
+        await pumpOverlay(
+          tester,
+          onSeekBy: (Duration value) => offset = value,
+          playButtonFocusNode: playNode,
+        );
+        playNode.requestFocus();
+        await tester.pump();
+        await tester.sendKeyEvent(LogicalKeyboardKey.arrowLeft);
+        await tester.pump();
+        expect(offset, const Duration(seconds: -10));
+      },
+    );
 
-    testWidgets('right arrow on the focused play button seeks forward',
-        (WidgetTester tester) async {
+    testWidgets('right arrow on the focused play button seeks forward', (
+      WidgetTester tester,
+    ) async {
       Duration? offset;
       final FocusNode playNode = FocusNode();
       addTearDown(playNode.dispose);

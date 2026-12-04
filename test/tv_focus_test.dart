@@ -69,15 +69,17 @@ void main() {
   }
 
   group('TvShell focus', () {
-    testWidgets('focus starts on the Home rail item',
-        (WidgetTester tester) async {
+    testWidgets('focus starts on the Home rail item', (
+      WidgetTester tester,
+    ) async {
       await pumpTvShell(tester);
       expect(focusedKey(tester), 'tv-nav-0');
       expect(FocusManager.instance.primaryFocus, isNotNull);
     });
 
-    testWidgets('arrow down and up move focus between rail items',
-        (WidgetTester tester) async {
+    testWidgets('arrow down and up move focus between rail items', (
+      WidgetTester tester,
+    ) async {
       await pumpTvShell(tester);
       await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
       await tester.pumpAndSettle();
@@ -87,8 +89,9 @@ void main() {
       expect(focusedKey(tester), 'tv-nav-0');
     });
 
-    testWidgets('arrow right leaves the rail and arrow left returns',
-        (WidgetTester tester) async {
+    testWidgets('arrow right leaves the rail and arrow left returns', (
+      WidgetTester tester,
+    ) async {
       await pumpTvShell(tester);
       await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
       await tester.pumpAndSettle();
@@ -100,8 +103,9 @@ void main() {
       expect(focusedKey(tester)?.startsWith('tv-nav-'), isTrue);
     });
 
-    testWidgets('focus is never lost while moving around the home screen',
-        (WidgetTester tester) async {
+    testWidgets('focus is never lost while moving around the home screen', (
+      WidgetTester tester,
+    ) async {
       await pumpTvShell(tester);
       final List<LogicalKeyboardKey> keys = <LogicalKeyboardKey>[
         LogicalKeyboardKey.arrowRight,
@@ -124,8 +128,9 @@ void main() {
       }
     });
 
-    testWidgets('selecting Search in the rail switches the page',
-        (WidgetTester tester) async {
+    testWidgets('selecting Search in the rail switches the page', (
+      WidgetTester tester,
+    ) async {
       await pumpTvShell(tester);
       await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
       await tester.pumpAndSettle();
@@ -137,8 +142,9 @@ void main() {
   });
 
   group('TvContentRow focus', () {
-    final List<MediaTitle> titles =
-        trendingTitles.map((DemoTitle d) => d.toMediaTitle()).toList();
+    final List<MediaTitle> titles = trendingTitles
+        .map((DemoTitle d) => d.toMediaTitle())
+        .toList();
 
     Future<void> pumpRow(WidgetTester tester) async {
       setTvViewport(tester);
@@ -159,8 +165,9 @@ void main() {
       await tester.pumpAndSettle();
     }
 
-    testWidgets('arrow keys move focus across the row',
-        (WidgetTester tester) async {
+    testWidgets('arrow keys move focus across the row', (
+      WidgetTester tester,
+    ) async {
       await pumpRow(tester);
       expect(focusedKey(tester), 'tv-card-${titles[0].id}');
       await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
@@ -174,8 +181,9 @@ void main() {
       expect(focusedKey(tester), 'tv-card-${titles[1].id}');
     });
 
-    testWidgets('select on a focused card opens the TV details page',
-        (WidgetTester tester) async {
+    testWidgets('select on a focused card opens the TV details page', (
+      WidgetTester tester,
+    ) async {
       await pumpRow(tester);
       expect(focusedKey(tester), 'tv-card-${titles[0].id}');
       await tester.sendKeyEvent(LogicalKeyboardKey.select);

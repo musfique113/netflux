@@ -25,7 +25,11 @@ class EmptyState extends StatelessWidget {
           children: <Widget>[
             Icon(icon, size: 56, color: const Color(0xFF808080)),
             const SizedBox(height: AppSpacing.lg),
-            Text(title, style: AppTextStyles.headline, textAlign: TextAlign.center),
+            Text(
+              title,
+              style: AppTextStyles.headline,
+              textAlign: TextAlign.center,
+            ),
             const SizedBox(height: AppSpacing.sm),
             Text(
               message,

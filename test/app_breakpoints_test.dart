@@ -18,14 +18,8 @@ void main() {
 
   group('maxContentWidthFor', () {
     test('phone widths are unconstrained, desktop widths are capped', () {
-      expect(
-        maxContentWidthFor(AppBreakpoint.compact),
-        double.infinity,
-      );
-      expect(
-        maxContentWidthFor(AppBreakpoint.medium),
-        double.infinity,
-      );
+      expect(maxContentWidthFor(AppBreakpoint.compact), double.infinity);
+      expect(maxContentWidthFor(AppBreakpoint.medium), double.infinity);
       expect(maxContentWidthFor(AppBreakpoint.expanded), 1024);
       expect(maxContentWidthFor(AppBreakpoint.wide), 1280);
     });

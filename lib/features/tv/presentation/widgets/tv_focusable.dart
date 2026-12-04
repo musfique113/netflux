@@ -53,8 +53,7 @@ class _TvFocusableState extends State<TvFocusable> {
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(widget.borderRadius),
             border: Border.all(
-              color:
-                  _focused ? AppColors.primaryText : Colors.transparent,
+              color: _focused ? AppColors.primaryText : Colors.transparent,
               width: 3,
             ),
             boxShadow: _focused

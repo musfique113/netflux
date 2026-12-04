@@ -27,10 +27,9 @@ class FirebaseAuthRepository implements AuthRepository {
   }
 
   @override
-  Stream<SyncUser?> get authStateChanges =>
-      FirebaseAuth.instance.authStateChanges().map(
-            (User? user) => user == null ? null : _toSyncUser(user),
-          );
+  Stream<SyncUser?> get authStateChanges => FirebaseAuth.instance
+      .authStateChanges()
+      .map((User? user) => user == null ? null : _toSyncUser(user));
 
   @override
   Future<SyncUser?> currentUser() async {
@@ -41,14 +40,14 @@ class FirebaseAuthRepository implements AuthRepository {
   @override
   Future<SyncUser> signInWithGoogle() async {
     await _ensureInitialized();
-    final GoogleSignInAccount account =
-        await _googleSignIn.authenticate();
+    final GoogleSignInAccount account = await _googleSignIn.authenticate();
     final String? idToken = account.authentication.idToken;
     if (idToken == null) {
       throw StateError('Google sign-in returned no ID token');
     }
-    final AuthCredential credential =
-        GoogleAuthProvider.credential(idToken: idToken);
+    final AuthCredential credential = GoogleAuthProvider.credential(
+      idToken: idToken,
+    );
     final UserCredential result = await FirebaseAuth.instance
         .signInWithCredential(credential);
     final User? user = result.user;

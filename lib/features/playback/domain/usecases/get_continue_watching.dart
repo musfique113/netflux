@@ -27,15 +27,14 @@ class GetContinueWatching {
     final List<ContinueWatchingItem> items = <ContinueWatchingItem>[];
     for (final PlaybackProgress progress in rows) {
       final MediaFile? file = filesById[progress.mediaFileId];
-      if (file == null) {
+      if (file == null || !file.isAvailable) {
         continue;
       }
       items.add(
         ContinueWatchingItem(
           file: file,
           progress: progress,
-          title:
-              file.titleId == null ? null : titlesByDbId[file.titleId],
+          title: file.titleId == null ? null : titlesByDbId[file.titleId],
         ),
       );
     }

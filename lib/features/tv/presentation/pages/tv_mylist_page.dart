@@ -14,8 +14,9 @@ class TvMyListPage extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final AsyncValue<List<WatchlistEntry>> watchlistAsync =
-        ref.watch(watchlistProvider);
+    final AsyncValue<List<WatchlistEntry>> watchlistAsync = ref.watch(
+      watchlistProvider,
+    );
     final List<MediaTitle> saved = (watchlistAsync.value ?? <WatchlistEntry>[])
         .map((WatchlistEntry entry) => entry.toMediaTitle())
         .toList();
@@ -34,31 +35,31 @@ class TvMyListPage extends ConsumerWidget {
                 ? const EmptyState(
                     icon: Icons.bookmark_border,
                     title: 'Your list is empty',
-                    message:
-                        'Save titles from Home or Search to keep them here. Your list is stored on this device.',
+                    message: 'Save titles from Home or Search to keep them here. Your list is stored on this device.',
                   )
                 : LayoutBuilder(
                     builder:
                         (BuildContext context, BoxConstraints constraints) {
-                      final double cellWidth =
-                          (constraints.maxWidth - 4 * AppSpacing.lg) / 5;
-                      return GridView.builder(
-                        shrinkWrap: true,
-                        physics: const NeverScrollableScrollPhysics(),
-                        gridDelegate:
-                            SliverGridDelegateWithFixedCrossAxisCount(
-                          crossAxisCount: 5,
-                          mainAxisSpacing: AppSpacing.lg,
-                          crossAxisSpacing: AppSpacing.lg,
-                          mainAxisExtent:
-                              cellWidth / AppSpacing.posterAspectRatio + 52,
-                        ),
-                        itemCount: saved.length,
-                        itemBuilder: (BuildContext context, int index) {
-                          return TvPosterCard(title: saved[index]);
+                          final double cellWidth =
+                              (constraints.maxWidth - 4 * AppSpacing.lg) / 5;
+                          return GridView.builder(
+                            shrinkWrap: true,
+                            physics: const NeverScrollableScrollPhysics(),
+                            gridDelegate:
+                                SliverGridDelegateWithFixedCrossAxisCount(
+                                  crossAxisCount: 5,
+                                  mainAxisSpacing: AppSpacing.lg,
+                                  crossAxisSpacing: AppSpacing.lg,
+                                  mainAxisExtent:
+                                      cellWidth / AppSpacing.posterAspectRatio +
+                                      52,
+                                ),
+                            itemCount: saved.length,
+                            itemBuilder: (BuildContext context, int index) {
+                              return TvPosterCard(title: saved[index]);
+                            },
+                          );
                         },
-                      );
-                    },
                   ),
             loading: () => const Center(
               child: CircularProgressIndicator(color: Colors.white),

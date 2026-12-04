@@ -17,8 +17,9 @@ class HistoryPage extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final AsyncValue<List<HistoryItem>> historyAsync =
-        ref.watch(playbackHistoryProvider);
+    final AsyncValue<List<HistoryItem>> historyAsync = ref.watch(
+      playbackHistoryProvider,
+    );
     return Scaffold(
       appBar: AppBar(title: const Text('Playback History')),
       body: historyAsync.when(
@@ -36,10 +37,8 @@ class HistoryPage extends ConsumerWidget {
               vertical: AppSpacing.md,
             ),
             itemCount: items.length,
-            separatorBuilder: (_, _) => const Divider(
-              color: AppColors.card,
-              height: 1,
-            ),
+            separatorBuilder: (_, _) =>
+                const Divider(color: AppColors.card, height: 1),
             itemBuilder: (BuildContext context, int index) {
               final HistoryItem item = items[index];
               final String? posterUrl = item.title?.posterUrl;
@@ -120,12 +119,20 @@ class HistoryPage extends ConsumerWidget {
                   ],
                 ),
                 onTap: () {
+                  if (!item.file.isAvailable) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(
+                        content: Text(
+                          'This file is missing or inaccessible on device.',
+                        ),
+                      ),
+                    );
+                    return;
+                  }
                   Navigator.of(context).push(
                     MaterialPageRoute<void>(
-                      builder: (BuildContext context) => PlayerPage(
-                        file: item.file,
-                        title: item.title,
-                      ),
+                      builder: (BuildContext context) =>
+                          PlayerPage(file: item.file, title: item.title),
                     ),
                   );
                 },
@@ -133,9 +140,8 @@ class HistoryPage extends ConsumerWidget {
             },
           );
         },
-        loading: () => const Center(
-          child: CircularProgressIndicator(color: Colors.white),
-        ),
+        loading: () =>
+            const Center(child: CircularProgressIndicator(color: Colors.white)),
         error: (_, _) => const EmptyState(
           icon: Icons.history,
           title: 'History could not be loaded',

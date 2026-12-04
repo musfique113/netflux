@@ -16,11 +16,8 @@ class SyncStatus {
   factory SyncStatus.disabled() =>
       const SyncStatus(enabled: false, signedIn: false);
 
-  factory SyncStatus.signedOut({int pendingCount = 0}) => SyncStatus(
-        enabled: true,
-        signedIn: false,
-        pendingCount: pendingCount,
-      );
+  factory SyncStatus.signedOut({int pendingCount = 0}) =>
+      SyncStatus(enabled: true, signedIn: false, pendingCount: pendingCount);
 
   String get label {
     if (!enabled) {

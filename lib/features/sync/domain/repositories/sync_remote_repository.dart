@@ -9,16 +9,9 @@ abstract class SyncRemoteRepository {
 
   Future<List<RemoteWatchlistEntry>> fetchWatchlist(String uid);
 
-  Future<void> putWatchlistEntry(
-    String uid,
-    RemoteWatchlistEntry entry,
-  );
+  Future<void> putWatchlistEntry(String uid, RemoteWatchlistEntry entry);
 
-  Future<void> deleteWatchlistEntry(
-    String uid,
-    int tmdbId,
-    String mediaType,
-  );
+  Future<void> deleteWatchlistEntry(String uid, int tmdbId, String mediaType);
 
   Future<RemotePreferences?> fetchPreferences(String uid);
 

@@ -1,10 +1,7 @@
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-bool resolveTvMode({
-  required bool forceTvUi,
-  required bool? platformIsTv,
-}) {
+bool resolveTvMode({required bool forceTvUi, required bool? platformIsTv}) {
   if (forceTvUi) {
     return true;
   }
@@ -13,7 +10,7 @@ bool resolveTvMode({
 
 class TvDetector {
   TvDetector({MethodChannel? channel})
-      : _channel = channel ?? const MethodChannel('netflux/tv');
+    : _channel = channel ?? const MethodChannel('netflux/tv');
 
   final MethodChannel _channel;
   bool? _cached;
@@ -34,13 +31,15 @@ class TvDetector {
   }
 }
 
-final Provider<TvDetector> tvDetectorProvider =
-    Provider<TvDetector>((Ref ref) => TvDetector());
+final Provider<TvDetector> tvDetectorProvider = Provider<TvDetector>(
+  (Ref ref) => TvDetector(),
+);
 
 const bool forceTvUi = bool.fromEnvironment('FORCE_TV_UI');
 
-final FutureProvider<bool> tvModeProvider =
-    FutureProvider<bool>((Ref ref) async {
+final FutureProvider<bool> tvModeProvider = FutureProvider<bool>((
+  Ref ref,
+) async {
   if (forceTvUi) {
     return true;
   }

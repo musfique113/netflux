@@ -98,8 +98,7 @@ void main() {
         backgroundColor: 0x88000000,
         bottomPadding: 48,
       );
-      final SubtitleStyle restored =
-          SubtitleStyle.fromJson(style.toJson());
+      final SubtitleStyle restored = SubtitleStyle.fromJson(style.toJson());
       expect(restored.fontSize, 24);
       expect(restored.color, 0xFFFFFF00);
       expect(restored.backgroundColor, 0x88000000);
@@ -116,8 +115,9 @@ void main() {
         subtitleStyle: SubtitleStyle(fontSize: 28),
         fit: VideoFit.cover,
       );
-      final PlaybackPreferences restored =
-          PlaybackPreferences.fromJson(prefs.toJson());
+      final PlaybackPreferences restored = PlaybackPreferences.fromJson(
+        prefs.toJson(),
+      );
       expect(restored.rate, 1.5);
       expect(restored.audioLanguage, 'eng');
       expect(restored.subtitleLanguage, 'spa');

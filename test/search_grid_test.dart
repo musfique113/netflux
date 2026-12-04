@@ -20,17 +20,16 @@ void main() {
   Future<void> pumpSearch(WidgetTester tester) async {
     await tester.pumpWidget(
       ProviderScope(
-        overrides: [
-          libraryDatabaseProvider.overrideWith((Ref ref) => testDb),
-        ],
+        overrides: [libraryDatabaseProvider.overrideWith((Ref ref) => testDb)],
         child: const MaterialApp(home: SearchPage()),
       ),
     );
     await tester.pumpAndSettle();
   }
 
-  testWidgets('phone grid lays out without overflow',
-      (WidgetTester tester) async {
+  testWidgets('phone grid lays out without overflow', (
+    WidgetTester tester,
+  ) async {
     tester.view.physicalSize = const Size(390, 844);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.resetPhysicalSize);
@@ -42,8 +41,7 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('desktop grid uses eight columns',
-      (WidgetTester tester) async {
+  testWidgets('desktop grid uses eight columns', (WidgetTester tester) async {
     tester.view.physicalSize = const Size(1400, 900);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.resetPhysicalSize);

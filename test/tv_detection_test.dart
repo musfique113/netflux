@@ -32,14 +32,14 @@ void main() {
     void mockChannel(Object? result, {bool throws = false}) {
       TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
           .setMockMethodCallHandler(channel, (MethodCall call) async {
-        if (call.method != 'isTelevision') {
-          throw MissingPluginException();
-        }
-        if (throws) {
-          throw PlatformException(code: 'ERR');
-        }
-        return result;
-      });
+            if (call.method != 'isTelevision') {
+              throw MissingPluginException();
+            }
+            if (throws) {
+              throw PlatformException(code: 'ERR');
+            }
+            return result;
+          });
     }
 
     test('returns true when the platform reports television', () async {
@@ -60,9 +60,9 @@ void main() {
     test('returns false when the channel never answers', () async {
       TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
           .setMockMethodCallHandler(
-        channel,
-        (MethodCall call) => Completer<void>().future,
-      );
+            channel,
+            (MethodCall call) => Completer<void>().future,
+          );
       expect(await TvDetector().isTelevision(), isFalse);
     });
 
@@ -75,9 +75,9 @@ void main() {
       int calls = 0;
       TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
           .setMockMethodCallHandler(channel, (MethodCall call) async {
-        calls++;
-        return true;
-      });
+            calls++;
+            return true;
+          });
       final TvDetector detector = TvDetector();
       await detector.isTelevision();
       await detector.isTelevision();
@@ -95,10 +95,7 @@ void main() {
 
     test('resolves true from the platform channel', () async {
       TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-          .setMockMethodCallHandler(
-        channel,
-        (MethodCall call) async => true,
-      );
+          .setMockMethodCallHandler(channel, (MethodCall call) async => true);
       final ProviderContainer container = ProviderContainer();
       addTearDown(container.dispose);
       expect(await container.read(tvModeProvider.future), isTrue);
@@ -106,12 +103,9 @@ void main() {
 
     test('resolves false when the channel throws', () async {
       TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-          .setMockMethodCallHandler(
-        channel,
-        (MethodCall call) async {
-          throw PlatformException(code: 'ERR');
-        },
-      );
+          .setMockMethodCallHandler(channel, (MethodCall call) async {
+            throw PlatformException(code: 'ERR');
+          });
       final ProviderContainer container = ProviderContainer();
       addTearDown(container.dispose);
       expect(await container.read(tvModeProvider.future), isFalse);

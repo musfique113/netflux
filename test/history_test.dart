@@ -25,8 +25,9 @@ class _FakePlaybackRepository implements PlaybackRepository {
       .toList();
 
   @override
-  Future<PlaybackProgress?> progressFor(int mediaFileId) async =>
-      rows.where((PlaybackProgress r) => r.mediaFileId == mediaFileId).firstOrNull;
+  Future<PlaybackProgress?> progressFor(int mediaFileId) async => rows
+      .where((PlaybackProgress r) => r.mediaFileId == mediaFileId)
+      .firstOrNull;
 
   @override
   Future<void> saveProgress(PlaybackProgress progress) async {}
@@ -106,10 +107,7 @@ void main() {
         ),
       );
       final List<HistoryItem> items = await getHistory();
-      expect(
-        items.map((HistoryItem i) => i.file.id),
-        <int?>[1, 2, 3],
-      );
+      expect(items.map((HistoryItem i) => i.file.id), <int?>[1, 2, 3]);
       expect(items.first.displayTitle, 'Title 1');
     });
 
@@ -126,10 +124,7 @@ void main() {
         ),
       );
       final List<HistoryItem> items = await getHistory();
-      expect(
-        items.map((HistoryItem i) => i.file.id),
-        <int?>[1, 2],
-      );
+      expect(items.map((HistoryItem i) => i.file.id), <int?>[1, 2]);
     });
 
     test('falls back to the file name when the title is unknown', () async {
@@ -137,10 +132,7 @@ void main() {
         _FakePlaybackRepository(<PlaybackProgress>[
           _progress(7, DateTime(2026, 12, 4, 15, 0)),
         ]),
-        _FakeLibraryRepository(
-          <MediaFile>[_file(7, null)],
-          <MediaTitle>[],
-        ),
+        _FakeLibraryRepository(<MediaFile>[_file(7, null)], <MediaTitle>[]),
       );
       final List<HistoryItem> items = await getHistory();
       expect(items.length, 1);
@@ -173,10 +165,7 @@ void main() {
     test('labels today and yesterday', () {
       final DateTime now = DateTime.now();
       expect(relativeDate(now), 'Today');
-      expect(
-        relativeDate(now.subtract(const Duration(days: 1))),
-        'Yesterday',
-      );
+      expect(relativeDate(now.subtract(const Duration(days: 1))), 'Yesterday');
     });
 
     test('formats older dates', () {

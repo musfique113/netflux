@@ -120,10 +120,7 @@ class RemoteWatchlistEntry {
 }
 
 class RemotePreferences {
-  const RemotePreferences({
-    required this.preferences,
-    required this.updatedAt,
-  });
+  const RemotePreferences({required this.preferences, required this.updatedAt});
 
   final PlaybackPreferences preferences;
   final DateTime updatedAt;

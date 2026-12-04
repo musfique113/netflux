@@ -225,6 +225,9 @@ class MediaKitPlayerService implements PlayerService {
   }
 
   String? _findSidecar(String filePath) {
+    if (filePath.startsWith('content://') || filePath.startsWith('file://')) {
+      return null;
+    }
     final String dir = p.dirname(filePath);
     final String base = p.basenameWithoutExtension(filePath);
     for (final String extension in _subtitleExtensions) {
@@ -246,6 +249,15 @@ class MediaKitPlayerService implements PlayerService {
       _preferences = await _prefsStore.load();
       _prefsLoaded = true;
     }
+    final bool isUri =
+        file.filePath.startsWith('content://') ||
+        file.filePath.startsWith('file://');
+    if (!isUri && !await File(file.filePath).exists()) {
+      throw FileSystemException(
+        'File not found or permission was revoked',
+        file.filePath,
+      );
+    }
     _currentFile = file;
     _pendingSeek = startAt > Duration.zero ? startAt : null;
     _trackPrefsApplied = false;
@@ -257,7 +269,10 @@ class MediaKitPlayerService implements PlayerService {
       volume: _preferences.volume,
     );
     _emit();
-    await _player.open(Media(Uri.file(file.filePath).toString()));
+    final String mediaUri = isUri
+        ? file.filePath
+        : Uri.file(file.filePath).toString();
+    await _player.open(Media(mediaUri));
     await _player.setRate(_preferences.rate);
     await _player.setVolume(_preferences.volume * 100);
   }

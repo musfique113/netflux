@@ -1,6 +1,5 @@
 import 'package:material_ui/material_ui.dart';
 
-
 enum DemoTitleType { movie, series }
 
 class DemoTitle {
@@ -39,8 +38,7 @@ const DemoTitle featuredTitle = DemoTitle(
   type: DemoTitleType.movie,
   durationLabel: '2h 14m',
   rating: 8.4,
-  overview:
-      'A salvage pilot discovers a signal buried under the drowned city, and every crew that went looking for it never came back.',
+  overview: 'A salvage pilot discovers a signal buried under the drowned city, and every crew that went looking for it never came back.',
   posterColor: Color(0xFF1F4E5F),
 );
 
@@ -53,8 +51,7 @@ const List<DemoTitle> demoTitles = <DemoTitle>[
     type: DemoTitleType.movie,
     durationLabel: '2h 14m',
     rating: 8.4,
-    overview:
-        'A salvage pilot discovers a signal buried under the drowned city, and every crew that went looking for it never came back.',
+    overview: 'A salvage pilot discovers a signal buried under the drowned city, and every crew that went looking for it never came back.',
     posterColor: Color(0xFF1F4E5F),
     progress: 0.62,
   ),
@@ -66,8 +63,7 @@ const List<DemoTitle> demoTitles = <DemoTitle>[
     type: DemoTitleType.series,
     durationLabel: '2 Seasons',
     rating: 9.1,
-    overview:
-        'A mapmaker for a forgotten empire redraws borders that powerful people would rather leave blurred.',
+    overview: 'A mapmaker for a forgotten empire redraws borders that powerful people would rather leave blurred.',
     posterColor: Color(0xFF8E2B3B),
     progress: 0.35,
   ),
@@ -79,8 +75,7 @@ const List<DemoTitle> demoTitles = <DemoTitle>[
     type: DemoTitleType.series,
     durationLabel: '1 Season',
     rating: 7.8,
-    overview:
-        'A late-night radio host takes a call from a listener describing a crime that has not happened yet.',
+    overview: 'A late-night radio host takes a call from a listener describing a crime that has not happened yet.',
     posterColor: Color(0xFF4A5D23),
   ),
   DemoTitle(
@@ -91,8 +86,7 @@ const List<DemoTitle> demoTitles = <DemoTitle>[
     type: DemoTitleType.movie,
     durationLabel: '1h 52m',
     rating: 8.0,
-    overview:
-        'Two rival festival organizers in a small coastal town keep sabotaging each other until the whole summer depends on them cooperating.',
+    overview: 'Two rival festival organizers in a small coastal town keep sabotaging each other until the whole summer depends on them cooperating.',
     posterColor: Color(0xFF8A5A1E),
   ),
   DemoTitle(
@@ -103,8 +97,7 @@ const List<DemoTitle> demoTitles = <DemoTitle>[
     type: DemoTitleType.movie,
     durationLabel: '2h 3m',
     rating: 7.6,
-    overview:
-        'A mountain rescue volunteer hears her own voice on a distress call from a ridge she has never climbed.',
+    overview: 'A mountain rescue volunteer hears her own voice on a distress call from a ridge she has never climbed.',
     posterColor: Color(0xFF5B3A8E),
     progress: 0.18,
   ),
@@ -116,8 +109,7 @@ const List<DemoTitle> demoTitles = <DemoTitle>[
     type: DemoTitleType.series,
     durationLabel: '3 Seasons',
     rating: 8.9,
-    overview:
-        'An expedition films the strangest ecosystems on Earth, from salt flats that mirror the sky to caves lit by living light.',
+    overview: 'An expedition films the strangest ecosystems on Earth, from salt flats that mirror the sky to caves lit by living light.',
     posterColor: Color(0xFF264653),
   ),
   DemoTitle(
@@ -128,8 +120,7 @@ const List<DemoTitle> demoTitles = <DemoTitle>[
     type: DemoTitleType.series,
     durationLabel: '2 Seasons',
     rating: 8.2,
-    overview:
-        'The overnight crew of a 24-hour diner turns the quiet hours into a small, stubborn family.',
+    overview: 'The overnight crew of a 24-hour diner turns the quiet hours into a small, stubborn family.',
     posterColor: Color(0xFF2E5E4E),
   ),
   DemoTitle(
@@ -140,8 +131,7 @@ const List<DemoTitle> demoTitles = <DemoTitle>[
     type: DemoTitleType.movie,
     durationLabel: '1h 47m',
     rating: 7.1,
-    overview:
-        'A road crew repaving a desert highway finds a mile of road that does not appear on any map.',
+    overview: 'A road crew repaving a desert highway finds a mile of road that does not appear on any map.',
     posterColor: Color(0xFF7A1E2B),
   ),
   DemoTitle(
@@ -152,8 +142,7 @@ const List<DemoTitle> demoTitles = <DemoTitle>[
     type: DemoTitleType.movie,
     durationLabel: '2h 21m',
     rating: 8.7,
-    overview:
-        'The last freighter on the Earth-Mars run takes on one passenger too many, and a cargo manifest that does not add up.',
+    overview: 'The last freighter on the Earth-Mars run takes on one passenger too many, and a cargo manifest that does not add up.',
     posterColor: Color(0xFF1F4E5F),
   ),
   DemoTitle(
@@ -164,8 +153,7 @@ const List<DemoTitle> demoTitles = <DemoTitle>[
     type: DemoTitleType.series,
     durationLabel: '1 Season',
     rating: 8.3,
-    overview:
-        'A retired rally driver comes back for one last season to teach her daughter the roads that made her.',
+    overview: 'A retired rally driver comes back for one last season to teach her daughter the roads that made her.',
     posterColor: Color(0xFF4A5D23),
     progress: 0.81,
   ),
@@ -177,8 +165,7 @@ const List<DemoTitle> demoTitles = <DemoTitle>[
     type: DemoTitleType.series,
     durationLabel: '2 Seasons',
     rating: 8.5,
-    overview:
-        'A fishing-town detective solves cases the tide keeps washing back onto her shore.',
+    overview: 'A fishing-town detective solves cases the tide keeps washing back onto her shore.',
     posterColor: Color(0xFF264653),
   ),
   DemoTitle(
@@ -189,8 +176,7 @@ const List<DemoTitle> demoTitles = <DemoTitle>[
     type: DemoTitleType.movie,
     durationLabel: '1h 58m',
     rating: 7.9,
-    overview:
-        'Three analysts in a windowless room must decide, in one night, whether a signal from deep space is a greeting or a warning.',
+    overview: 'Three analysts in a windowless room must decide, in one night, whether a signal from deep space is a greeting or a warning.',
     posterColor: Color(0xFF5B3A8E),
   ),
 ];

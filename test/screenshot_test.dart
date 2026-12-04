@@ -44,30 +44,23 @@ void main() {
     await _loadTestFonts();
     tempDir = Directory.systemTemp.createTempSync('netflux_shots');
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-        .setMockMethodCallHandler(
-          pathProviderChannel,
-          (MethodCall call) async {
-            switch (call.method) {
-              case 'getTemporaryDirectory':
-              case 'getApplicationSupportDirectory':
-              case 'getApplicationDocumentsDirectory':
-                return tempDir.path;
-              default:
-                return null;
-            }
-          },
-        );
+        .setMockMethodCallHandler(pathProviderChannel, (MethodCall call) async {
+          switch (call.method) {
+            case 'getTemporaryDirectory':
+            case 'getApplicationSupportDirectory':
+            case 'getApplicationDocumentsDirectory':
+              return tempDir.path;
+            default:
+              return null;
+          }
+        });
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-        .setMockMethodCallHandler(
-          tvChannel,
-          (MethodCall call) async => false,
-        );
+        .setMockMethodCallHandler(tvChannel, (MethodCall call) async => false);
     final Map<String, Uint8List> posterBytes = <String, Uint8List>{};
     final Directory postersDir = Directory('test/testdata/posters');
     await for (final FileSystemEntity entity in postersDir.list()) {
       if (entity is File && entity.path.endsWith('.jpg')) {
-        posterBytes[entity.uri.pathSegments.last] =
-            await entity.readAsBytes();
+        posterBytes[entity.uri.pathSegments.last] = await entity.readAsBytes();
       }
     }
     HttpOverrides.global = TestPosterImageOverrides(posterBytes);
@@ -76,14 +69,20 @@ void main() {
     // the cache manager's real file IO stalls forever and poisons the
     // cached image completers). Only artwork with a local fixture file is
     // seeded; anything else would 404 from the overrides.
-    final List<String> artworkUrls = <String>{
-      for (final MediaTitle title in <MediaTitle>[
-        ...realTrendingTitles,
-        ...realDuneSearchTitles,
-        dunePartTwoDetailed,
-      ])
-        ...<String?>[title.posterUrl, title.backdropUrl].whereType<String>(),
-    }.where((String url) => posterBytes.containsKey(url.split('/').last)).toList();
+    final List<String> artworkUrls =
+        <String>{
+              for (final MediaTitle title in <MediaTitle>[
+                ...realTrendingTitles,
+                ...realDuneSearchTitles,
+                dunePartTwoDetailed,
+              ])
+                ...<String?>[
+                  title.posterUrl,
+                  title.backdropUrl,
+                ].whereType<String>(),
+            }
+            .where((String url) => posterBytes.containsKey(url.split('/').last))
+            .toList();
     for (final String url in artworkUrls) {
       try {
         await DefaultCacheManager()
@@ -94,9 +93,8 @@ void main() {
     await Future.wait(
       artworkUrls.map((String url) async {
         final Completer<void> done = Completer<void>();
-        final ImageStream stream = CachedNetworkImageProvider(
-          url,
-        ).resolve(ImageConfiguration.empty);
+        final ImageStream stream = CachedNetworkImageProvider(url)
+            .resolve(ImageConfiguration.empty);
         stream.addListener(
           ImageStreamListener(
             (ImageInfo info, bool sync) {
@@ -156,15 +154,10 @@ void main() {
 
   phoneOverrides() => [
     libraryDatabaseProvider.overrideWith((Ref ref) => testDb),
-    trendingProvider.overrideWith(
-      (Ref ref) async => realTrendingTitles,
-    ),
-    tmdbSearchProvider.overrideWith(
-      (Ref ref) async => realDuneSearchTitles,
-    ),
+    trendingProvider.overrideWith((Ref ref) async => realTrendingTitles),
+    tmdbSearchProvider.overrideWith((Ref ref) async => realDuneSearchTitles),
     titleDetailsProvider.overrideWith(
-      (Ref ref, ({int tmdbId, MediaType type}) key) async =>
-          detailsFor(key),
+      (Ref ref, ({int tmdbId, MediaType type}) key) async => detailsFor(key),
     ),
   ];
 
@@ -182,9 +175,7 @@ void main() {
   // system font is Roboto, so the app renders the same either way).
   final ThemeData screenshotTheme = AppTheme.dark.copyWith(
     appBarTheme: AppTheme.dark.appBarTheme.copyWith(
-      titleTextStyle: AppTextStyles.headline.copyWith(
-        fontFamily: 'Roboto',
-      ),
+      titleTextStyle: AppTextStyles.headline.copyWith(fontFamily: 'Roboto'),
     ),
   );
 
@@ -312,8 +303,7 @@ String _findMaterialFontsDir() {
 Future<void> _loadTestFonts() async {
   final String fontsDir = _findMaterialFontsDir();
   Future<void> load(String family, String file) async {
-    final Uint8List bytes =
-        await File('$fontsDir/$file').readAsBytes();
+    final Uint8List bytes = await File('$fontsDir/$file').readAsBytes();
     final FontLoader loader = FontLoader(family)
       ..addFont(Future<ByteData>.value(ByteData.view(bytes.buffer)));
     await loader.load();
@@ -371,9 +361,7 @@ class _PosterHttpClient implements HttpClient {
   void close({bool force = false}) {}
 
   @override
-  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(
-    invocation,
-  );
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
 class _PosterHttpRequest implements HttpClientRequest {
@@ -418,9 +406,7 @@ class _PosterHttpRequest implements HttpClientRequest {
   Future<void> flush() async {}
 
   @override
-  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(
-    invocation,
-  );
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
 class _PosterHttpResponse extends Stream<List<int>>
@@ -470,9 +456,7 @@ class _PosterHttpResponse extends Stream<List<int>>
   }
 
   @override
-  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(
-    invocation,
-  );
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
 class _PosterHttpHeaders implements HttpHeaders {
@@ -489,7 +473,5 @@ class _PosterHttpHeaders implements HttpHeaders {
   }
 
   @override
-  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(
-    invocation,
-  );
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }

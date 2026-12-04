@@ -33,8 +33,5 @@ class DisabledSyncRemote implements SyncRemoteRepository {
   Future<RemotePreferences?> fetchPreferences(String uid) async => null;
 
   @override
-  Future<void> putPreferences(
-    String uid,
-    RemotePreferences prefs,
-  ) async {}
+  Future<void> putPreferences(String uid, RemotePreferences prefs) async {}
 }

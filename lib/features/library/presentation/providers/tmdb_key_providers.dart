@@ -44,4 +44,7 @@ class TmdbKeyController extends AsyncNotifier<String?> {
 }
 
 final AsyncNotifierProvider<TmdbKeyController, String?> tmdbKeyProvider =
-    AsyncNotifierProvider<TmdbKeyController, String?>(TmdbKeyController.new);
+    AsyncNotifierProvider<TmdbKeyController, String?>(
+      TmdbKeyController.new,
+      retry: (int _, Object _) => null,
+    );

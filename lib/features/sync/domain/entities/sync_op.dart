@@ -1,4 +1,10 @@
-enum SyncOpKind { progress, progressDelete, watchlistAdd, watchlistRemove, preferences }
+enum SyncOpKind {
+  progress,
+  progressDelete,
+  watchlistAdd,
+  watchlistRemove,
+  preferences,
+}
 
 extension SyncOpKindName on SyncOpKind {
   String get name => toString().split('.').last;
@@ -38,7 +44,8 @@ class SyncOp {
   factory SyncOp.fromJson(Map<String, dynamic> json) {
     return SyncOp(
       key: json['key'] as String? ?? '',
-      kind: SyncOpKindName.fromName(json['kind'] as String? ?? '') ??
+      kind:
+          SyncOpKindName.fromName(json['kind'] as String? ?? '') ??
           SyncOpKind.progress,
       payload: json['payload'] as String? ?? '{}',
       createdAt: DateTime.fromMillisecondsSinceEpoch(

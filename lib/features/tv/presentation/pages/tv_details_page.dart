@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/theme/app_text_styles.dart';
+import '../../../../core/utils/date_format.dart';
 import '../../../library/data/models/tmdb_models.dart';
 import '../../../library/domain/entities/media_file.dart';
 import '../../../library/domain/entities/media_title.dart';
@@ -12,6 +13,7 @@ import '../../../library/presentation/providers/library_providers.dart';
 import '../../../playback/domain/entities/playback_progress.dart';
 import '../../../playback/presentation/pages/player_page.dart';
 import '../../../playback/presentation/providers/player_providers.dart';
+import '../../../profiles/presentation/widgets/personal_rating_section.dart';
 import '../../../watchlist/domain/entities/watchlist_entry.dart';
 import '../../../watchlist/presentation/providers/watchlist_providers.dart';
 import '../widgets/tv_focusable.dart';
@@ -26,16 +28,18 @@ class TvDetailsPage extends ConsumerWidget {
     final MediaTitle display = title.tmdbId == null
         ? title
         : ref
-              .watch(
-                titleDetailsProvider(
-                  (tmdbId: title.tmdbId!, type: title.mediaType),
-                ),
-              )
-              .value ??
-          title;
+                  .watch(
+                    titleDetailsProvider((
+                      tmdbId: title.tmdbId!,
+                      type: title.mediaType,
+                    )),
+                  )
+                  .value ??
+              title;
     final List<WatchlistEntry> entries =
         ref.watch(watchlistProvider).value ?? <WatchlistEntry>[];
-    final bool saved = title.tmdbId != null &&
+    final bool saved =
+        title.tmdbId != null &&
         entries.any(
           (WatchlistEntry entry) =>
               entry.tmdbId == title.tmdbId &&
@@ -56,10 +60,8 @@ class TvDetailsPage extends ConsumerWidget {
             CachedNetworkImage(
               imageUrl: display.backdropUrl!,
               fit: BoxFit.cover,
-              placeholder: (_, _) =>
-                  Container(color: AppColors.background),
-              errorWidget: (_, _, _) =>
-                  Container(color: AppColors.background),
+              placeholder: (_, _) => Container(color: AppColors.background),
+              errorWidget: (_, _, _) => Container(color: AppColors.background),
             ),
           Container(
             decoration: const BoxDecoration(
@@ -89,8 +91,9 @@ class TvDetailsPage extends ConsumerWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: <Widget>[
                       ClipRRect(
-                        borderRadius:
-                            BorderRadius.circular(AppSpacing.radiusMd),
+                        borderRadius: BorderRadius.circular(
+                          AppSpacing.radiusMd,
+                        ),
                         child: SizedBox(
                           width: 180,
                           height: 270,
@@ -129,20 +132,16 @@ class TvDetailsPage extends ConsumerWidget {
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: <Widget>[
-                            Text(
-                              display.title,
-                              style: AppTextStyles.tvDisplay,
-                            ),
+                            Text(display.title, style: AppTextStyles.tvDisplay),
                             const SizedBox(height: AppSpacing.sm),
                             if (meta.isNotEmpty)
-                              Text(
-                                meta,
-                                style: AppTextStyles.bodySecondary,
-                              ),
+                              Text(meta, style: AppTextStyles.bodySecondary),
                             const SizedBox(height: AppSpacing.xs),
                             Text(
                               display.rating > 0
-                                  ? '★ ${display.rating.toStringAsFixed(1)} · ${display.typeLabel}'
+                                  ? '★ ${display.rating.toStringAsFixed(1)}/10 TMDB'
+                                        '${display.voteCount > 0 ? ' (${display.voteCount} votes)' : ''}'
+                                        ' · ${display.typeLabel}'
                                   : display.typeLabel,
                               style: AppTextStyles.caption,
                             ),
@@ -162,6 +161,10 @@ class TvDetailsPage extends ConsumerWidget {
                       display.cast.join(', '),
                       style: AppTextStyles.bodySecondary,
                     ),
+                  ],
+                  if (!isDemo) ...<Widget>[
+                    const SizedBox(height: AppSpacing.lg),
+                    PersonalRatingSection(title: display),
                   ],
                   const SizedBox(height: AppSpacing.xl),
                   Row(
@@ -263,8 +266,9 @@ class _TvDetailsPlayButton extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final AsyncValue<List<MediaFile>> filesAsync =
-        ref.watch(filesForTitleProvider(dbId));
+    final AsyncValue<List<MediaFile>> filesAsync = ref.watch(
+      filesForTitleProvider(dbId),
+    );
     final List<MediaFile> files = filesAsync.value ?? <MediaFile>[];
     if (files.isEmpty) {
       return const SizedBox.shrink();
@@ -277,10 +281,8 @@ class _TvDetailsPlayButton extends ConsumerWidget {
       onSelect: () {
         Navigator.of(context).push(
           MaterialPageRoute<void>(
-            builder: (BuildContext context) => PlayerPage(
-              file: files.first,
-              title: title,
-            ),
+            builder: (BuildContext context) =>
+                PlayerPage(file: files.first, title: title),
           ),
         );
       },
@@ -308,8 +310,9 @@ class _TvSeasonsSectionState extends ConsumerState<_TvSeasonsSection> {
 
   @override
   Widget build(BuildContext context) {
-    final AsyncValue<List<TmdbSeason>> seasonsAsync =
-        ref.watch(tvSeasonsProvider(widget.tmdbId));
+    final AsyncValue<List<TmdbSeason>> seasonsAsync = ref.watch(
+      tvSeasonsProvider(widget.tmdbId),
+    );
     return seasonsAsync.when(
       data: (List<TmdbSeason> seasons) {
         if (seasons.isEmpty) {
@@ -390,10 +393,7 @@ class _TvEpisodeList extends ConsumerWidget {
   void _openPlayer(BuildContext context, MediaFile file) {
     Navigator.of(context).push(
       MaterialPageRoute<void>(
-        builder: (BuildContext context) => PlayerPage(
-          file: file,
-          title: title,
-        ),
+        builder: (BuildContext context) => PlayerPage(file: file, title: title),
       ),
     );
   }
@@ -418,26 +418,33 @@ class _TvEpisodeList extends ConsumerWidget {
         }
         return Column(
           children: episodes.map((TmdbEpisode episode) {
-            final MediaFile? file = files.where(
-              (MediaFile f) =>
-                  f.season == season && f.episode == episode.episodeNumber,
-            ).firstOrNull;
-            final PlaybackProgress? progress =
-                file?.id == null ? null : progressByFile[file!.id!];
+            final MediaFile? file = files
+                .where(
+                  (MediaFile f) =>
+                      f.season == season && f.episode == episode.episodeNumber,
+                )
+                .firstOrNull;
+            final PlaybackProgress? progress = file?.id == null
+                ? null
+                : progressByFile[file!.id!];
             final bool done = progress?.completed ?? false;
+            final bool available = file != null && file.isAvailable;
             final String stateLabel = file == null
-                ? ''
+                ? (episode.airDate != null
+                      ? 'Not on device · Airs ${formatUpcomingDate(episode.airDate)}'
+                      : 'Metadata only · Not on device')
+                : !available
+                ? 'File ${file.fileStatus.name}'
                 : progress == null
-                    ? 'Not watched'
-                    : done
-                        ? 'Watched'
-                        : 'In progress';
+                ? 'On device · Not watched'
+                : done
+                ? 'On device · Watched'
+                : 'On device · In progress';
             return Padding(
               padding: const EdgeInsets.only(bottom: AppSpacing.sm),
               child: TvFocusable(
                 borderRadius: AppSpacing.radiusMd,
-                onSelect:
-                    file == null ? null : () => _openPlayer(context, file),
+                onSelect: !available ? null : () => _openPlayer(context, file),
                 child: Container(
                   padding: const EdgeInsets.symmetric(
                     horizontal: AppSpacing.lg,
@@ -450,8 +457,9 @@ class _TvEpisodeList extends ConsumerWidget {
                   child: Row(
                     children: <Widget>[
                       CircleAvatar(
-                        backgroundColor:
-                            done ? AppColors.accent : AppColors.surface,
+                        backgroundColor: done
+                            ? AppColors.accent
+                            : AppColors.surface,
                         child: done
                             ? const Icon(
                                 Icons.check,
@@ -492,8 +500,7 @@ class _TvEpisodeList extends ConsumerWidget {
                                 value: progress.fraction,
                                 minHeight: 3,
                                 backgroundColor: AppColors.progressTrack,
-                                valueColor:
-                                    const AlwaysStoppedAnimation<Color>(
+                                valueColor: const AlwaysStoppedAnimation<Color>(
                                   AppColors.progressValue,
                                 ),
                               ),
@@ -501,7 +508,7 @@ class _TvEpisodeList extends ConsumerWidget {
                           ],
                         ),
                       ),
-                      if (file != null)
+                      if (available)
                         const Icon(
                           Icons.play_circle_outline,
                           color: AppColors.secondaryText,
@@ -543,8 +550,9 @@ class _TvFileList extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final AsyncValue<List<MediaFile>> filesAsync =
-        ref.watch(filesForTitleProvider(dbId));
+    final AsyncValue<List<MediaFile>> filesAsync = ref.watch(
+      filesForTitleProvider(dbId),
+    );
     return filesAsync.when(
       data: (List<MediaFile> files) {
         if (files.length <= 1) {
@@ -569,10 +577,8 @@ class _TvFileList extends ConsumerWidget {
                   onSelect: () {
                     Navigator.of(context).push(
                       MaterialPageRoute<void>(
-                        builder: (BuildContext context) => PlayerPage(
-                          file: file,
-                          title: title,
-                        ),
+                        builder: (BuildContext context) =>
+                            PlayerPage(file: file, title: title),
                       ),
                     );
                   },
@@ -583,15 +589,11 @@ class _TvFileList extends ConsumerWidget {
                     ),
                     decoration: BoxDecoration(
                       color: AppColors.card,
-                      borderRadius:
-                          BorderRadius.circular(AppSpacing.radiusMd),
+                      borderRadius: BorderRadius.circular(AppSpacing.radiusMd),
                     ),
                     child: Row(
                       children: <Widget>[
-                        const Icon(
-                          Icons.movie,
-                          color: AppColors.secondaryText,
-                        ),
+                        const Icon(Icons.movie, color: AppColors.secondaryText),
                         const SizedBox(width: AppSpacing.lg),
                         Expanded(
                           child: Column(

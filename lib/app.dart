@@ -90,14 +90,21 @@ class PhoneShell extends ConsumerWidget {
           constraints.maxWidth,
         );
         final double maxWidth = maxContentWidthFor(breakpoint);
+        final Widget stack = IndexedStack(
+          index: index,
+          children: List<Widget>.generate(
+            _pages.length,
+            (int i) => TickerMode(enabled: i == index, child: _pages[i]),
+          ),
+        );
         final Widget body = maxWidth.isFinite
             ? Center(
                 child: ConstrainedBox(
                   constraints: BoxConstraints(maxWidth: maxWidth),
-                  child: IndexedStack(index: index, children: _pages),
+                  child: stack,
                 ),
               )
-            : IndexedStack(index: index, children: _pages);
+            : stack;
         final Widget scaffold = useNavRailFor(breakpoint)
             ? Scaffold(
                 body: Row(

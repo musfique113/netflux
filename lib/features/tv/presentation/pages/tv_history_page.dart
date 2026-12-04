@@ -18,8 +18,9 @@ class TvHistoryPage extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final AsyncValue<List<HistoryItem>> historyAsync =
-        ref.watch(playbackHistoryProvider);
+    final AsyncValue<List<HistoryItem>> historyAsync = ref.watch(
+      playbackHistoryProvider,
+    );
     return Scaffold(
       backgroundColor: AppColors.background,
       body: SingleChildScrollView(
@@ -49,20 +50,22 @@ class TvHistoryPage extends ConsumerWidget {
                         ? 'Watched'
                         : '${formatDuration(Duration(milliseconds: item.progress.durationMs - item.progress.positionMs))} left';
                     return Padding(
-                      padding:
-                          const EdgeInsets.only(bottom: AppSpacing.md),
+                      padding: const EdgeInsets.only(bottom: AppSpacing.md),
                       child: TvFocusable(
                         borderRadius: AppSpacing.radiusMd,
-                        onSelect: () {
-                          Navigator.of(context).push(
-                            MaterialPageRoute<void>(
-                              builder: (BuildContext context) => PlayerPage(
-                                file: item.file,
-                                title: item.title,
-                              ),
-                            ),
-                          );
-                        },
+                        onSelect: !item.file.isAvailable
+                            ? null
+                            : () {
+                                Navigator.of(context).push(
+                                  MaterialPageRoute<void>(
+                                    builder: (BuildContext context) =>
+                                        PlayerPage(
+                                          file: item.file,
+                                          title: item.title,
+                                        ),
+                                  ),
+                                );
+                              },
                         child: Container(
                           padding: const EdgeInsets.all(AppSpacing.md),
                           decoration: BoxDecoration(
@@ -88,8 +91,8 @@ class TvHistoryPage extends ConsumerWidget {
                                               item.displayTitle.isEmpty
                                                   ? '?'
                                                   : item.displayTitle[0],
-                                              style: AppTextStyles
-                                                  .posterInitial,
+                                              style:
+                                                  AppTextStyles.posterInitial,
                                             ),
                                           ),
                                         )
@@ -149,8 +152,8 @@ class TvHistoryPage extends ConsumerWidget {
                                       backgroundColor: AppColors.progressTrack,
                                       valueColor:
                                           const AlwaysStoppedAnimation<Color>(
-                                        AppColors.progressValue,
-                                      ),
+                                            AppColors.progressValue,
+                                          ),
                                     ),
                                   ],
                                 ),

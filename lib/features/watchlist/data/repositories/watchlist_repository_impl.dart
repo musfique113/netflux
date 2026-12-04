@@ -7,6 +7,7 @@ import '../../domain/repositories/watchlist_repository.dart';
 
 WatchlistEntry _rowToEntry(DbWatchlistEntry row) {
   return WatchlistEntry(
+    profileId: row.profileId,
     tmdbId: row.tmdbId,
     mediaType: row.mediaType == 'tv' ? MediaType.tv : MediaType.movie,
     title: row.title,
@@ -16,14 +17,16 @@ WatchlistEntry _rowToEntry(DbWatchlistEntry row) {
 }
 
 class WatchlistRepositoryImpl implements WatchlistRepository {
-  const WatchlistRepositoryImpl(this._database);
+  const WatchlistRepositoryImpl(this._database, {this.profileId = 1});
 
   final LibraryDatabase _database;
+  final int profileId;
 
   @override
   Future<List<WatchlistEntry>> getWatchlist() async {
-    final List<DbWatchlistEntry> rows =
-        await _database.allWatchlistEntries();
+    final List<DbWatchlistEntry> rows = await _database.allWatchlistEntries(
+      profileId: profileId,
+    );
     return rows.map(_rowToEntry).toList();
   }
 
@@ -32,12 +35,14 @@ class WatchlistRepositoryImpl implements WatchlistRepository {
       _database.isWatchlisted(
         tmdbId,
         mediaType == MediaType.tv ? 'tv' : 'movie',
+        profileId: profileId,
       );
 
   @override
   Future<void> addToWatchlist(WatchlistEntry entry) =>
       _database.upsertWatchlistEntry(
         WatchlistRowsCompanion(
+          profileId: Value<int>(profileId),
           tmdbId: Value<int>(entry.tmdbId),
           mediaType: Value<String>(
             entry.mediaType == MediaType.tv ? 'tv' : 'movie',
@@ -53,5 +58,6 @@ class WatchlistRepositoryImpl implements WatchlistRepository {
       _database.removeWatchlistEntry(
         tmdbId,
         mediaType == MediaType.tv ? 'tv' : 'movie',
+        profileId: profileId,
       );
 }

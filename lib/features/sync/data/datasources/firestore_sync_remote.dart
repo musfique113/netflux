@@ -5,21 +5,17 @@ import '../../domain/repositories/sync_remote_repository.dart';
 
 class FirestoreSyncRemote implements SyncRemoteRepository {
   FirestoreSyncRemote([FirebaseFirestore? firestore])
-      : _firestore = firestore ?? FirebaseFirestore.instance;
+    : _firestore = firestore ?? FirebaseFirestore.instance;
 
   final FirebaseFirestore _firestore;
 
   CollectionReference<Map<String, dynamic>> _userCollection(String uid) =>
       _firestore.collection('users').doc(uid).collection('sync');
 
-  CollectionReference<Map<String, dynamic>> _progress(
-    String uid,
-  ) =>
+  CollectionReference<Map<String, dynamic>> _progress(String uid) =>
       _userCollection(uid).doc('data').collection('progress');
 
-  CollectionReference<Map<String, dynamic>> _watchlist(
-    String uid,
-  ) =>
+  CollectionReference<Map<String, dynamic>> _watchlist(String uid) =>
       _userCollection(uid).doc('data').collection('watchlist');
 
   DocumentReference<Map<String, dynamic>> _preferencesDoc(String uid) =>
@@ -27,8 +23,8 @@ class FirestoreSyncRemote implements SyncRemoteRepository {
 
   @override
   Future<List<RemoteProgress>> fetchProgress(String uid) async {
-    final QuerySnapshot<Map<String, dynamic>> snapshot =
-        await _progress(uid).get();
+    final QuerySnapshot<Map<String, dynamic>> snapshot = await _progress(uid)
+        .get();
     return snapshot.docs
         .map(
           (QueryDocumentSnapshot<Map<String, dynamic>> doc) =>
@@ -51,8 +47,8 @@ class FirestoreSyncRemote implements SyncRemoteRepository {
 
   @override
   Future<List<RemoteWatchlistEntry>> fetchWatchlist(String uid) async {
-    final QuerySnapshot<Map<String, dynamic>> snapshot =
-        await _watchlist(uid).get();
+    final QuerySnapshot<Map<String, dynamic>> snapshot = await _watchlist(uid)
+        .get();
     return snapshot.docs
         .map(
           (QueryDocumentSnapshot<Map<String, dynamic>> doc) =>
@@ -62,10 +58,7 @@ class FirestoreSyncRemote implements SyncRemoteRepository {
   }
 
   @override
-  Future<void> putWatchlistEntry(
-    String uid,
-    RemoteWatchlistEntry entry,
-  ) async {
+  Future<void> putWatchlistEntry(String uid, RemoteWatchlistEntry entry) async {
     await _watchlist(uid)
         .doc('${entry.tmdbId}_${entry.mediaType}')
         .set(entry.toJson());
@@ -82,8 +75,9 @@ class FirestoreSyncRemote implements SyncRemoteRepository {
 
   @override
   Future<RemotePreferences?> fetchPreferences(String uid) async {
-    final DocumentSnapshot<Map<String, dynamic>> doc =
-        await _preferencesDoc(uid).get();
+    final DocumentSnapshot<Map<String, dynamic>> doc = await _preferencesDoc(
+      uid,
+    ).get();
     final Map<String, dynamic>? data = doc.data();
     if (data == null) {
       return null;
@@ -92,10 +86,7 @@ class FirestoreSyncRemote implements SyncRemoteRepository {
   }
 
   @override
-  Future<void> putPreferences(
-    String uid,
-    RemotePreferences prefs,
-  ) async {
+  Future<void> putPreferences(String uid, RemotePreferences prefs) async {
     await _preferencesDoc(uid).set(prefs.toJson());
   }
 }

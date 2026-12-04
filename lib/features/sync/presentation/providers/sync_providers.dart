@@ -18,39 +18,39 @@ import '../../../playback/data/services/playback_preferences_store.dart';
 import '../../../watchlist/data/repositories/watchlist_repository_impl.dart';
 
 final Provider<SyncMetadataStore> syncMetadataStoreProvider =
-    Provider<SyncMetadataStore>(
-  (Ref ref) => SyncMetadataStore(),
-);
+    Provider<SyncMetadataStore>((Ref ref) => SyncMetadataStore());
 
 final Provider<AuthRepository> authRepositoryProvider =
     Provider<AuthRepository>(
-  (Ref ref) => SyncConfig.isConfigured
-      ? FirebaseAuthRepository(GoogleSignIn.instance)
-      : DisabledAuthRepository(),
-);
+      (Ref ref) => SyncConfig.isConfigured
+          ? FirebaseAuthRepository(GoogleSignIn.instance)
+          : DisabledAuthRepository(),
+    );
 
 final Provider<SyncRemoteRepository> syncRemoteRepositoryProvider =
     Provider<SyncRemoteRepository>(
-  (Ref ref) =>
-      SyncConfig.isConfigured ? FirestoreSyncRemote() : DisabledSyncRemote(),
-);
+      (Ref ref) => SyncConfig.isConfigured
+          ? FirestoreSyncRemote()
+          : DisabledSyncRemote(),
+    );
 
 final Provider<SyncEngine> syncEngineProvider = Provider<SyncEngine>(
   (Ref ref) => SyncEngine(
     authRepository: ref.watch(authRepositoryProvider),
     remoteRepository: ref.watch(syncRemoteRepositoryProvider),
     database: ref.watch(libraryDatabaseProvider),
-    playbackRepository:
-        PlaybackRepositoryImpl(ref.watch(libraryDatabaseProvider)),
-    watchlistRepository:
-        WatchlistRepositoryImpl(ref.watch(libraryDatabaseProvider)),
+    playbackRepository: PlaybackRepositoryImpl(
+      ref.watch(libraryDatabaseProvider),
+    ),
+    watchlistRepository: WatchlistRepositoryImpl(
+      ref.watch(libraryDatabaseProvider),
+    ),
     preferencesStore: PlaybackPreferencesStore(),
     metadataStore: ref.watch(syncMetadataStoreProvider),
   ),
 );
 
-final StreamProvider<SyncUser?> authUserProvider =
-    StreamProvider<SyncUser?>(
+final StreamProvider<SyncUser?> authUserProvider = StreamProvider<SyncUser?>(
   (Ref ref) => ref.watch(authRepositoryProvider).authStateChanges,
 );
 
@@ -74,12 +74,12 @@ class SyncController extends AsyncNotifier<SyncStatus> {
     if (!SyncConfig.isConfigured) {
       return SyncStatus.disabled();
     }
-    final SyncUser? user =
-        await ref.read(authRepositoryProvider).currentUser();
+    final SyncUser? user = await ref.read(authRepositoryProvider).currentUser();
     final SyncEngine engine = ref.read(syncEngineProvider);
     final int pending = await engine.pendingCount();
-    final DateTime? lastSyncAt =
-        await ref.read(syncMetadataStoreProvider).lastSyncAt();
+    final DateTime? lastSyncAt = await ref
+        .read(syncMetadataStoreProvider)
+        .lastSyncAt();
     final SyncStatus status = SyncStatus(
       enabled: true,
       signedIn: user != null,
@@ -99,8 +99,7 @@ class SyncController extends AsyncNotifier<SyncStatus> {
     state = const AsyncLoading<SyncStatus>();
     try {
       await ref.read(authRepositoryProvider).signInWithGoogle();
-      final SyncStatus status =
-          await ref.read(syncEngineProvider).syncNow();
+      final SyncStatus status = await ref.read(syncEngineProvider).syncNow();
       _bumpVersion();
       state = AsyncData<SyncStatus>(status);
     } catch (e, stackTrace) {
@@ -114,8 +113,7 @@ class SyncController extends AsyncNotifier<SyncStatus> {
   }
 
   Future<void> syncNow() async {
-    final SyncStatus status =
-        await ref.read(syncEngineProvider).syncNow();
+    final SyncStatus status = await ref.read(syncEngineProvider).syncNow();
     _bumpVersion();
     state = AsyncData<SyncStatus>(status);
   }
@@ -125,6 +123,5 @@ class SyncController extends AsyncNotifier<SyncStatus> {
   }
 }
 
-final AsyncNotifierProvider<SyncController, SyncStatus>
-    syncControllerProvider =
+final AsyncNotifierProvider<SyncController, SyncStatus> syncControllerProvider =
     AsyncNotifierProvider<SyncController, SyncStatus>(SyncController.new);

@@ -9,8 +9,10 @@ import '../../../../core/utils/duration_format.dart';
 import '../../../../core/widgets/title_details_sheet.dart';
 import '../../../../core/widgets/empty_state.dart';
 import '../../../../core/providers/shell_providers.dart';
+import '../../../../core/widgets/upcoming_row.dart';
 import '../../../library/domain/entities/media_file.dart';
 import '../../../library/domain/entities/media_title.dart';
+import '../../../library/domain/entities/upcoming_item.dart';
 import '../../../library/presentation/providers/library_providers.dart';
 import '../../../playback/domain/entities/continue_watching_item.dart';
 import '../../../playback/domain/entities/history_item.dart';
@@ -61,6 +63,16 @@ class TvHomePage extends ConsumerWidget {
     }).toList();
     final List<MediaTitle> recommendations =
         ref.watch(recommendationsProvider).value ?? <MediaTitle>[];
+    final List<MediaTitle> recentlyAdded =
+        ref.watch(recentlyAddedTitlesProvider).value ?? <MediaTitle>[];
+    final List<UpcomingItem> upcoming =
+        ref.watch(upcomingMediaProvider).value ?? <UpcomingItem>[];
+    final List<MediaTitle> movies = libraryWithProgress
+        .where((MediaTitle t) => t.mediaType == MediaType.movie)
+        .toList();
+    final List<MediaTitle> tvShows = libraryWithProgress
+        .where((MediaTitle t) => t.mediaType == MediaType.tv)
+        .toList();
     final List<MediaTitle> myList =
         (ref.watch(watchlistProvider).value ?? <WatchlistEntry>[])
             .map((WatchlistEntry entry) => entry.toMediaTitle())
@@ -103,12 +115,20 @@ class TvHomePage extends ConsumerWidget {
               ),
             ),
           const SizedBox(height: AppSpacing.xxl),
-          if (library.isNotEmpty) ...<Widget>[
-            TvContentRow(title: 'My Library', titles: libraryWithProgress),
-            const SizedBox(height: AppSpacing.xxl),
-          ],
           if (continueWatching.isNotEmpty) ...<Widget>[
             _TvContinueWatchingRow(items: continueWatching),
+            const SizedBox(height: AppSpacing.xxl),
+          ],
+          if (recentlyAdded.isNotEmpty) ...<Widget>[
+            TvContentRow(title: 'Recently Added', titles: recentlyAdded),
+            const SizedBox(height: AppSpacing.xxl),
+          ],
+          if (movies.isNotEmpty) ...<Widget>[
+            TvContentRow(title: 'Movies', titles: movies),
+            const SizedBox(height: AppSpacing.xxl),
+          ],
+          if (tvShows.isNotEmpty) ...<Widget>[
+            TvContentRow(title: 'TV Shows', titles: tvShows),
             const SizedBox(height: AppSpacing.xxl),
           ],
           if (recentlyWatched.isNotEmpty) ...<Widget>[
@@ -117,6 +137,10 @@ class TvHomePage extends ConsumerWidget {
           ],
           if (history.isNotEmpty && recommendations.isNotEmpty) ...<Widget>[
             TvContentRow(title: 'Because you watched', titles: recommendations),
+            const SizedBox(height: AppSpacing.xxl),
+          ],
+          if (upcoming.isNotEmpty) ...<Widget>[
+            UpcomingRow(items: upcoming, posterWidth: 180),
             const SizedBox(height: AppSpacing.xxl),
           ],
           if (myList.isNotEmpty) ...<Widget>[

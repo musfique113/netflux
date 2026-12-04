@@ -29,36 +29,42 @@ class TvSearchPage extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final String query = ref.watch(searchQueryProvider).trim();
     final String lowerQuery = query.toLowerCase();
-    final AsyncValue<List<MediaTitle>> tmdbAsync =
-        ref.watch(tmdbSearchProvider);
-    final AsyncValue<List<MediaTitle>> libraryAsync =
-        ref.watch(libraryTitlesProvider);
+    final AsyncValue<List<MediaTitle>> tmdbAsync = ref.watch(
+      tmdbSearchProvider,
+    );
+    final AsyncValue<List<MediaTitle>> libraryAsync = ref.watch(
+      libraryTitlesProvider,
+    );
+    final List<MediaTitle> episodeShowMatches =
+        ref.watch(localEpisodeSearchTitlesProvider).value ?? <MediaTitle>[];
     final List<MediaTitle> library = libraryAsync.value ?? <MediaTitle>[];
     final List<MediaTitle> localPool = <MediaTitle>[
-      ...demoTitlesAsMedia(),
       ...library,
+      if (library.isEmpty) ...demoTitlesAsMedia(),
     ];
     final List<MediaTitle> tmdbResults = tmdbAsync.value ?? <MediaTitle>[];
     final List<MediaTitle> results;
     if (query.isEmpty) {
       results = localPool;
     } else {
-      final List<MediaTitle> localMatches = localPool
-          .where(
-            (MediaTitle title) =>
-                title.title.toLowerCase().contains(lowerQuery) ||
-                title.genre.toLowerCase().contains(lowerQuery),
-          )
-          .toList();
-      final Set<int?> tmdbIds =
-          tmdbResults.map((MediaTitle t) => t.tmdbId).toSet();
+      final List<MediaTitle> localMatches = <MediaTitle>[
+        ...localPool.where(
+          (MediaTitle title) =>
+              title.title.toLowerCase().contains(lowerQuery) ||
+              title.genre.toLowerCase().contains(lowerQuery),
+        ),
+        ...episodeShowMatches,
+      ];
+      final Set<int?> tmdbIds = tmdbResults
+          .map((MediaTitle t) => t.tmdbId)
+          .toSet();
       final List<MediaTitle> dedupedLocal = localMatches
           .where(
             (MediaTitle title) =>
                 title.tmdbId == null || !tmdbIds.contains(title.tmdbId),
           )
           .toList();
-      results = <MediaTitle>[...tmdbResults, ...dedupedLocal];
+      results = <MediaTitle>[...dedupedLocal, ...tmdbResults];
     }
     final bool searching = query.isNotEmpty && tmdbAsync.isLoading;
     return SingleChildScrollView(
@@ -108,8 +114,7 @@ class TvSearchPage extends ConsumerWidget {
             spacing: AppSpacing.md,
             runSpacing: AppSpacing.md,
             children: _tvGenres.map((String genre) {
-              final bool active =
-                  query.toLowerCase() == genre.toLowerCase();
+              final bool active = query.toLowerCase() == genre.toLowerCase();
               return TvFocusable(
                 borderRadius: AppSpacing.radiusXl,
                 onSelect: () => ref
@@ -121,10 +126,8 @@ class TvSearchPage extends ConsumerWidget {
                     vertical: AppSpacing.md,
                   ),
                   decoration: BoxDecoration(
-                    color:
-                        active ? AppColors.accent : AppColors.card,
-                    borderRadius:
-                        BorderRadius.circular(AppSpacing.radiusXl),
+                    color: active ? AppColors.accent : AppColors.card,
+                    borderRadius: BorderRadius.circular(AppSpacing.radiusXl),
                   ),
                   child: Text(genre, style: AppTextStyles.tvButton),
                 ),

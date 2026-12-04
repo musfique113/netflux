@@ -1,6 +1,7 @@
 import 'package:drift/native.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:netflux/app.dart';
@@ -14,6 +15,7 @@ void main() {
   late LibraryDatabase testDb;
 
   setUp(() {
+    FlutterSecureStorage.setMockInitialValues(<String, String>{});
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(tvChannel, (MethodCall call) async => false);
     testDb = LibraryDatabase.forTesting(NativeDatabase.memory());

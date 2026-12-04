@@ -21,8 +21,7 @@ import 'package:netflux/features/watchlist/domain/entities/watchlist_entry.dart'
 import 'package:shared_preferences/shared_preferences.dart';
 
 class _FakeAuthRepository implements AuthRepository {
-  SyncUser? user =
-      const SyncUser(uid: 'uid-1', email: 'test@example.com');
+  SyncUser? user = const SyncUser(uid: 'uid-1', email: 'test@example.com');
 
   @override
   Stream<SyncUser?> get authStateChanges => Stream<SyncUser?>.value(user);
@@ -64,10 +63,7 @@ class _FakeSyncRemote implements SyncRemoteRepository {
       watchlist.values.toList();
 
   @override
-  Future<void> putWatchlistEntry(
-    String uid,
-    RemoteWatchlistEntry entry,
-  ) async {
+  Future<void> putWatchlistEntry(String uid, RemoteWatchlistEntry entry) async {
     watchlist['${entry.tmdbId}:${entry.mediaType}'] = entry;
   }
 
@@ -81,14 +77,10 @@ class _FakeSyncRemote implements SyncRemoteRepository {
   }
 
   @override
-  Future<RemotePreferences?> fetchPreferences(String uid) async =>
-      preferences;
+  Future<RemotePreferences?> fetchPreferences(String uid) async => preferences;
 
   @override
-  Future<void> putPreferences(
-    String uid,
-    RemotePreferences value,
-  ) async {
+  Future<void> putPreferences(String uid, RemotePreferences value) async {
     preferences = value;
   }
 }
@@ -147,8 +139,9 @@ void main() {
         payload: '{}',
         createdAt: DateTime(2026, 12, 4, 12, 0),
       );
-      final SyncOp decoded =
-          SyncOp.fromJson(jsonDecode(jsonEncode(op.toJson())));
+      final SyncOp decoded = SyncOp.fromJson(
+        jsonDecode(jsonEncode(op.toJson())),
+      );
       expect(decoded.key, 'progress:7');
       expect(decoded.kind, SyncOpKind.progress);
       expect(decoded.createdAt, op.createdAt);
@@ -160,16 +153,18 @@ void main() {
       final RemoteProgress value = RemoteProgress.fromProgress(
         _progress(7, 60000, t1),
       );
-      final RemoteProgress decoded =
-          RemoteProgress.fromJson(jsonDecode(jsonEncode(value.toJson())));
+      final RemoteProgress decoded = RemoteProgress.fromJson(
+        jsonDecode(jsonEncode(value.toJson())),
+      );
       expect(decoded.mediaFileId, 7);
       expect(decoded.positionMs, 60000);
       expect(decoded.updatedAt, t1);
     });
 
     test('RemoteWatchlistEntry round-trips', () {
-      final RemoteWatchlistEntry value =
-          RemoteWatchlistEntry.fromEntry(_entry(550, t1));
+      final RemoteWatchlistEntry value = RemoteWatchlistEntry.fromEntry(
+        _entry(550, t1),
+      );
       final RemoteWatchlistEntry decoded = RemoteWatchlistEntry.fromJson(
         jsonDecode(jsonEncode(value.toJson())),
       );
@@ -183,8 +178,10 @@ void main() {
         rate: 1.5,
         subtitleLanguage: 'es',
       );
-      final RemotePreferences value =
-          RemotePreferences(preferences: prefs, updatedAt: t1);
+      final RemotePreferences value = RemotePreferences(
+        preferences: prefs,
+        updatedAt: t1,
+      );
       final RemotePreferences decoded = RemotePreferences.fromJson(
         jsonDecode(jsonEncode(value.toJson())),
       );
@@ -339,9 +336,7 @@ void main() {
     test('syncNow pushes queued ops and empties the queue', () async {
       await engine.enqueueProgress(_progress(7, 60000, t1));
       await engine.enqueueWatchlistAdd(_entry(550, t1));
-      await engine.enqueuePreferences(
-        const PlaybackPreferences(rate: 1.5),
-      );
+      await engine.enqueuePreferences(const PlaybackPreferences(rate: 1.5));
       final dynamic status = await engine.syncNow();
       expect(status.signedIn, isTrue);
       expect(remote.progress[7]?.positionMs, 60000);
@@ -354,22 +349,18 @@ void main() {
     test('pull applies newer remote progress over local', () async {
       await engine.enqueueProgress(_progress(7, 1000, t1));
       await engine.syncNow();
-      remote.progress[7] =
-          RemoteProgress.fromProgress(_progress(7, 5000, t2));
+      remote.progress[7] = RemoteProgress.fromProgress(_progress(7, 5000, t2));
       await engine.syncNow();
-      final PlaybackProgress? local =
-          await db.progressForFile(7);
+      final PlaybackProgress? local = await db.progressForFile(7);
       expect(local?.positionMs, 5000);
     });
 
     test('pull keeps newer local progress', () async {
       await engine.enqueueProgress(_progress(7, 5000, t2));
       await engine.syncNow();
-      remote.progress[7] =
-          RemoteProgress.fromProgress(_progress(7, 1000, t1));
+      remote.progress[7] = RemoteProgress.fromProgress(_progress(7, 1000, t1));
       await engine.syncNow();
-      final PlaybackProgress? local =
-          await db.progressForFile(7);
+      final PlaybackProgress? local = await db.progressForFile(7);
       expect(local?.positionMs, 5000);
       expect(remote.progress[7]?.positionMs, 5000);
     });
@@ -379,8 +370,8 @@ void main() {
       await engine.syncNow();
       remote.watchlist.remove('550:movie');
       await engine.syncNow();
-      final List<WatchlistEntry> local =
-          await WatchlistRepositoryImpl(db).getWatchlist();
+      final List<WatchlistEntry> local = await WatchlistRepositoryImpl(db)
+          .getWatchlist();
       expect(local, isEmpty);
     });
 
@@ -391,8 +382,7 @@ void main() {
         updatedAt: DateTime(2026, 12, 3, 10, 0),
       );
       await engine.syncNow();
-      final PlaybackPreferences prefs =
-          await PlaybackPreferencesStore().load();
+      final PlaybackPreferences prefs = await PlaybackPreferencesStore().load();
       expect(prefs.rate, 2.0);
     });
 

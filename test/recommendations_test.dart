@@ -9,8 +9,7 @@ Dio _mockDio(Map<String, Map<String, dynamic>> canned) {
   final Dio dio = Dio();
   dio.interceptors.add(
     InterceptorsWrapper(
-      onRequest:
-          (RequestOptions options, RequestInterceptorHandler handler) {
+      onRequest: (RequestOptions options, RequestInterceptorHandler handler) {
         final Map<String, dynamic>? body = canned[options.path];
         if (body != null) {
           handler.resolve(
@@ -34,11 +33,7 @@ Dio _mockDio(Map<String, Map<String, dynamic>> canned) {
   return dio;
 }
 
-MediaTitle _title(
-  int tmdbId,
-  MediaType type,
-  List<String> genres,
-) {
+MediaTitle _title(int tmdbId, MediaType type, List<String> genres) {
   return MediaTitle(
     id: 'tmdb:$tmdbId',
     tmdbId: tmdbId,
@@ -88,13 +83,10 @@ void main() {
     });
 
     test('breaks ties alphabetically and limits the count', () {
-      final List<String> top = topGenres(
-        <MediaTitle>[
-          _title(1, MediaType.movie, <String>['Drama']),
-          _title(2, MediaType.movie, <String>['Comedy']),
-        ],
-        count: 1,
-      );
+      final List<String> top = topGenres(<MediaTitle>[
+        _title(1, MediaType.movie, <String>['Drama']),
+        _title(2, MediaType.movie, <String>['Comedy']),
+      ], count: 1);
       expect(top, <String>['Comedy']);
     });
 
@@ -120,43 +112,32 @@ void main() {
         ],
         <int>{2},
       );
-      expect(
-        fresh.map((MediaTitle t) => t.tmdbId),
-        <int?>[1, 3],
-      );
+      expect(fresh.map((MediaTitle t) => t.tmdbId), <int?>[1, 3]);
     });
   });
 
   group('mergeDeduped', () {
     test('interleaves lists and drops duplicates', () {
-      final List<MediaTitle> merged = mergeDeduped(
-        <List<MediaTitle>>[
-          <MediaTitle>[
-            _title(1, MediaType.movie, <String>[]),
-            _title(2, MediaType.movie, <String>[]),
-          ],
-          <MediaTitle>[
-            _title(2, MediaType.movie, <String>[]),
-            _title(3, MediaType.movie, <String>[]),
-          ],
+      final List<MediaTitle> merged = mergeDeduped(<List<MediaTitle>>[
+        <MediaTitle>[
+          _title(1, MediaType.movie, <String>[]),
+          _title(2, MediaType.movie, <String>[]),
         ],
-      );
-      expect(
-        merged.map((MediaTitle t) => t.tmdbId),
-        <int?>[1, 2, 3],
-      );
+        <MediaTitle>[
+          _title(2, MediaType.movie, <String>[]),
+          _title(3, MediaType.movie, <String>[]),
+        ],
+      ]);
+      expect(merged.map((MediaTitle t) => t.tmdbId), <int?>[1, 2, 3]);
     });
 
     test('respects the limit', () {
-      final List<MediaTitle> merged = mergeDeduped(
-        <List<MediaTitle>>[
-          List<MediaTitle>.generate(
-            20,
-            (int i) => _title(i, MediaType.movie, <String>[]),
-          ),
-        ],
-        limit: 5,
-      );
+      final List<MediaTitle> merged = mergeDeduped(<List<MediaTitle>>[
+        List<MediaTitle>.generate(
+          20,
+          (int i) => _title(i, MediaType.movie, <String>[]),
+        ),
+      ], limit: 5);
       expect(merged.length, 5);
     });
   });
@@ -172,16 +153,16 @@ void main() {
         }),
         apiKey: 'test-key',
       );
-      final List<MediaTitle> recommendations =
-          await GetRecommendations(source)(
+      final List<MediaTitle> recommendations = await GetRecommendations(source)(
         watchedTitles: <MediaTitle>[
           _title(550, MediaType.movie, <String>['Action']),
           _title(551, MediaType.movie, <String>['Action', 'Drama']),
         ],
         fallback: <MediaTitle>[_title(1, MediaType.movie, <String>[])],
       );
-      final List<int?> ids =
-          recommendations.map((MediaTitle t) => t.tmdbId).toList();
+      final List<int?> ids = recommendations
+          .map((MediaTitle t) => t.tmdbId)
+          .toList();
       expect(ids, isNot(contains(550)));
       expect(ids, contains(900));
       expect(ids.length, lessThanOrEqualTo(12));
@@ -192,10 +173,10 @@ void main() {
         dio: _mockDio(<String, Map<String, dynamic>>{}),
         apiKey: 'test-key',
       );
-      final List<MediaTitle> fallback =
-          <MediaTitle>[_title(1, MediaType.movie, <String>[])];
-      final List<MediaTitle> recommendations =
-          await GetRecommendations(source)(
+      final List<MediaTitle> fallback = <MediaTitle>[
+        _title(1, MediaType.movie, <String>[]),
+      ];
+      final List<MediaTitle> recommendations = await GetRecommendations(source)(
         watchedTitles: <MediaTitle>[],
         fallback: fallback,
       );
@@ -207,10 +188,10 @@ void main() {
         dio: _mockDio(<String, Map<String, dynamic>>{}),
         apiKey: '',
       );
-      final List<MediaTitle> fallback =
-          <MediaTitle>[_title(1, MediaType.movie, <String>[])];
-      final List<MediaTitle> recommendations =
-          await GetRecommendations(source)(
+      final List<MediaTitle> fallback = <MediaTitle>[
+        _title(1, MediaType.movie, <String>[]),
+      ];
+      final List<MediaTitle> recommendations = await GetRecommendations(source)(
         watchedTitles: <MediaTitle>[
           _title(550, MediaType.movie, <String>['Action']),
         ],

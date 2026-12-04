@@ -1,35 +1,47 @@
 import 'package:cached_network_image/cached_network_image.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
-import 'package:flutter/services.dart';
-
-import '../widgets/featured_carousel.dart';
-
+import '../../../../core/layout/app_breakpoints.dart';
+import '../../../../core/providers/shell_providers.dart';
+import '../../../../core/theme/app_colors.dart';
+import '../../../../core/theme/app_spacing.dart';
+import '../../../../core/theme/app_text_styles.dart';
+import '../../../../core/utils/duration_format.dart';
+import '../../../../core/widgets/content_row.dart';
+import '../../../../core/widgets/empty_state.dart';
+import '../../../../core/widgets/hero_banner.dart';
+import '../../../../core/widgets/poster_card.dart';
+import '../../../../core/widgets/section_header.dart';
+import '../../../../core/widgets/upcoming_row.dart';
 import '../../../library/domain/entities/media_title.dart';
+import '../../../library/domain/entities/upcoming_item.dart';
+import '../../../library/presentation/pages/library_browse_page.dart';
 import '../../../library/presentation/providers/library_providers.dart';
 import '../../../playback/domain/entities/continue_watching_item.dart';
 import '../../../playback/domain/entities/history_item.dart';
 import '../../../playback/domain/entities/playback_progress.dart';
 import '../../../playback/presentation/pages/player_page.dart';
 import '../../../playback/presentation/providers/player_providers.dart';
-import '../providers/home_providers.dart';
+import '../../../profiles/domain/entities/user_profile.dart';
+import '../../../profiles/presentation/providers/profile_providers.dart';
 import '../../../watchlist/domain/entities/watchlist_entry.dart';
 import '../../../watchlist/presentation/providers/watchlist_providers.dart';
-import '../../../../core/layout/app_breakpoints.dart';
-import '../../../../core/theme/app_colors.dart';
-import '../../../../core/theme/app_spacing.dart';
-import '../../../../core/theme/app_text_styles.dart';
-import '../../../../core/utils/duration_format.dart';
-import '../../../../core/widgets/content_row.dart';
-import '../../../../core/widgets/hero_banner.dart';
-import '../../../../core/widgets/empty_state.dart';
-import '../../../../core/providers/shell_providers.dart';
-import '../../../../core/widgets/poster_card.dart';
-import '../../../../core/widgets/section_header.dart';
+import '../providers/home_providers.dart';
+import '../widgets/featured_carousel.dart';
 
 class HomePage extends ConsumerWidget {
   const HomePage({super.key});
+
+  void _openBrowse(BuildContext context, LibraryCategory category) {
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (BuildContext context) =>
+            LibraryBrowsePage(initialCategory: category),
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -47,22 +59,38 @@ class HomePage extends ConsumerWidget {
     final List<HistoryItem> history =
         ref.watch(playbackHistoryProvider).value ?? <HistoryItem>[];
     final List<MediaTitle> recentlyWatched = _recentlyWatchedTitles(history);
+    final List<MediaTitle> recentlyAdded =
+        ref.watch(recentlyAddedTitlesProvider).value ?? <MediaTitle>[];
+    final List<UpcomingItem> upcoming =
+        ref.watch(upcomingMediaProvider).value ?? <UpcomingItem>[];
     final Map<int, PlaybackProgress> titleProgress =
         ref.watch(titleProgressProvider).value ?? <int, PlaybackProgress>{};
-    final List<MediaTitle> libraryWithProgress = library.map((
-      MediaTitle title,
-    ) {
+    final UserProfile? activeProfile = ref.watch(activeProfileProvider).value;
+
+    MediaTitle applyProgress(MediaTitle title) {
       final PlaybackProgress? progress = title.dbId == null
           ? null
           : titleProgress[title.dbId!];
-      if (progress == null) {
-        return title;
-      }
+      if (progress == null) return title;
       return title.copyWith(
         progress: progress.fraction,
         completed: progress.completed,
       );
-    }).toList();
+    }
+
+    final List<MediaTitle> libraryWithProgress = library
+        .map(applyProgress)
+        .toList();
+    final List<MediaTitle> movies = libraryWithProgress
+        .where((MediaTitle t) => t.mediaType == MediaType.movie)
+        .toList();
+    final List<MediaTitle> tvShows = libraryWithProgress
+        .where((MediaTitle t) => t.mediaType == MediaType.tv)
+        .toList();
+    final List<MediaTitle> recentlyAddedWithProgress = recentlyAdded
+        .map(applyProgress)
+        .toList();
+
     final List<MediaTitle> recommendations =
         ref.watch(recommendationsProvider).value ?? <MediaTitle>[];
     final List<MediaTitle> myList =
@@ -75,6 +103,7 @@ class HomePage extends ConsumerWidget {
     final double posterWidth = posterWidthFor(breakpoint);
     final double maxWidth = maxContentWidthFor(breakpoint);
     final double rowHeight = posterWidth / AppSpacing.posterAspectRatio + 52;
+
     return Scaffold(
       extendBodyBehindAppBar: true,
       appBar: AppBar(
@@ -86,6 +115,37 @@ class HomePage extends ConsumerWidget {
           statusBarIconBrightness: Brightness.light,
         ),
         title: const Text('NETFLUX', style: AppTextStyles.wordmark),
+        actions: <Widget>[
+          TextButton(
+            onPressed: () => _openBrowse(context, LibraryCategory.movies),
+            child: const Text('Movies', style: AppTextStyles.button),
+          ),
+          TextButton(
+            onPressed: () => _openBrowse(context, LibraryCategory.tvShows),
+            child: const Text('TV Shows', style: AppTextStyles.button),
+          ),
+          if (activeProfile != null)
+            Padding(
+              padding: const EdgeInsets.only(right: AppSpacing.sm),
+              child: GestureDetector(
+                onTap: () => ref.read(shellNavProvider.notifier).goTo(4),
+                child: CircleAvatar(
+                  radius: 14,
+                  backgroundColor: Color(activeProfile.colorHex),
+                  child: Text(
+                    activeProfile.name.isEmpty
+                        ? '?'
+                        : activeProfile.name[0].toUpperCase(),
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontSize: 12,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+        ],
         flexibleSpace: const DecoratedBox(
           decoration: BoxDecoration(
             gradient: LinearGradient(
@@ -157,18 +217,38 @@ class HomePage extends ConsumerWidget {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: <Widget>[
-                        if (library.isNotEmpty) ...<Widget>[
-                          ContentRow(
-                            title: 'My Library',
-                            titles: libraryWithProgress,
-                            posterWidth: posterWidth,
-                          ),
-                          const SizedBox(height: AppSpacing.xl),
-                        ],
                         if (continueWatching.isNotEmpty) ...<Widget>[
                           _ContinueWatchingRow(
                             items: continueWatching,
                             posterWidth: posterWidth,
+                          ),
+                          const SizedBox(height: AppSpacing.xl),
+                        ],
+                        if (recentlyAddedWithProgress.isNotEmpty) ...<Widget>[
+                          ContentRow(
+                            title: 'Recently Added',
+                            titles: recentlyAddedWithProgress,
+                            posterWidth: posterWidth,
+                          ),
+                          const SizedBox(height: AppSpacing.xl),
+                        ],
+                        if (movies.isNotEmpty) ...<Widget>[
+                          ContentRow(
+                            title: 'Movies',
+                            titles: movies,
+                            posterWidth: posterWidth,
+                            onSeeAll: () =>
+                                _openBrowse(context, LibraryCategory.movies),
+                          ),
+                          const SizedBox(height: AppSpacing.xl),
+                        ],
+                        if (tvShows.isNotEmpty) ...<Widget>[
+                          ContentRow(
+                            title: 'TV Shows',
+                            titles: tvShows,
+                            posterWidth: posterWidth,
+                            onSeeAll: () =>
+                                _openBrowse(context, LibraryCategory.tvShows),
                           ),
                           const SizedBox(height: AppSpacing.xl),
                         ],
@@ -185,6 +265,13 @@ class HomePage extends ConsumerWidget {
                           ContentRow(
                             title: 'Because you watched',
                             titles: recommendations,
+                            posterWidth: posterWidth,
+                          ),
+                          const SizedBox(height: AppSpacing.xl),
+                        ],
+                        if (upcoming.isNotEmpty) ...<Widget>[
+                          UpcomingRow(
+                            items: upcoming,
                             posterWidth: posterWidth,
                           ),
                           const SizedBox(height: AppSpacing.xl),
