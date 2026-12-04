@@ -9,13 +9,26 @@ import '../../../features/library/presentation/providers/library_providers.dart'
 import '../../../features/playback/domain/entities/playback_progress.dart';
 import '../../../features/playback/presentation/pages/player_page.dart';
 import '../../../features/playback/presentation/providers/player_providers.dart';
+import '../../../features/tv/presentation/pages/tv_details_page.dart';
 import '../../../features/watchlist/domain/entities/watchlist_entry.dart';
 import '../../../features/watchlist/presentation/providers/watchlist_providers.dart';
+import '../device/tv_detection.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_spacing.dart';
 import '../theme/app_text_styles.dart';
 
 Future<void> showTitleDetails(BuildContext context, MediaTitle title) {
+  final bool isTv = ProviderScope.containerOf(context)
+          .read(tvModeProvider)
+          .value ??
+      false;
+  if (isTv) {
+    return Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (BuildContext context) => TvDetailsPage(title: title),
+      ),
+    );
+  }
   return showModalBottomSheet<void>(
     context: context,
     backgroundColor: AppColors.surface,

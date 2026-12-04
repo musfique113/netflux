@@ -16,7 +16,16 @@ arrive in later milestones.
   file/folder import with TMDB matching and manual match (done)
 - M2 — Player: media_kit, audio/subtitle tracks, speed, resume, PiP
 - M3 — Progress and discovery: Continue Watching, history, watchlist
-- M4 — Android TV layouts and D-pad navigation
+- M4 — Android TV layouts and D-pad navigation (done): TV detection via
+  a MethodChannel to Android UiModeManager, 10-foot leanback home with a
+  left nav rail, large poster cards with a scale-up + accent-border focus
+  state, D-pad navigation everywhere including the player (left/right
+  seeks ∓10s, center toggles play-pause, up/down shows controls), and a
+  leanback launcher entry so the same APK shows on the TV home screen.
+  The phone UI is unchanged when not on TV. Preview the TV layout on a
+  phone with `--dart-define FORCE_TV_UI=true` (a preview aid, not a
+  feature). M4 tests: TV detection with a fake method channel, D-pad
+  focus traversal through the shell and rows, and TV player key handling.
 - M5 — Sync: Firebase Auth + Firestore
 - M6 — Desktop and iOS polish
 
@@ -51,7 +60,19 @@ lib/
                     parser), data (TMDB client, Drift database,
                     repository impl), presentation (providers, import
                     flow, manual match dialog)
+    tv/             presentation/pages (TvShell, home, search, downloads,
+                    my list, history, details) and widgets (TvFocusable,
+                    TvPosterCard, TvContentRow) — 10-foot UI, D-pad only
+    playback/       presentation/widgets/tv_player_keys.dart — D-pad key
+                    resolution for the player
 ```
+
+TV detection lives in `lib/core/device/tv_detection.dart`: a
+`MethodChannel` (`netflux/tv`, `isTelevision`) backed by Android
+`UiModeManager`, with a 2-second timeout so a silent platform never
+blocks startup, plus the `--dart-define FORCE_TV_UI` preview override.
+`AppShell` (`lib/app.dart`) switches between `TvShell` and `PhoneShell`
+from `tvModeProvider`; the phone shell is untouched by TV mode.
 
 Each feature follows clean architecture as it grows:
 

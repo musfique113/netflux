@@ -1,0 +1,248 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../../../../core/theme/app_colors.dart';
+import '../../../../core/theme/app_spacing.dart';
+import '../../../../core/theme/app_text_styles.dart';
+import '../../../../core/widgets/empty_state.dart';
+import '../../../library/presentation/providers/import_providers.dart';
+import '../../../library/presentation/widgets/manual_match_dialog.dart';
+import '../../../playback/presentation/pages/player_page.dart';
+import '../widgets/tv_focusable.dart';
+import 'tv_history_page.dart';
+
+class TvDownloadsPage extends ConsumerStatefulWidget {
+  const TvDownloadsPage({super.key});
+
+  @override
+  ConsumerState<TvDownloadsPage> createState() => _TvDownloadsPageState();
+}
+
+class _TvDownloadsPageState extends ConsumerState<TvDownloadsPage> {
+  @override
+  void initState() {
+    super.initState();
+    Future<void>.microtask(
+      () => ref.read(importProvider.notifier).loadExisting(),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final ImportState importState = ref.watch(importProvider);
+    return SingleChildScrollView(
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppSpacing.xxl,
+        vertical: AppSpacing.xxl,
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          const Text('Downloads', style: AppTextStyles.tvDisplay),
+          const SizedBox(height: AppSpacing.xl),
+          Row(
+            children: <Widget>[
+              _TvActionButton(
+                label: 'Import files',
+                icon: Icons.file_upload,
+                filled: true,
+                onSelect: importState.running
+                    ? null
+                    : () => ref
+                        .read(importProvider.notifier)
+                        .importPickedFiles(),
+              ),
+              const SizedBox(width: AppSpacing.lg),
+              _TvActionButton(
+                label: 'Scan folder',
+                icon: Icons.folder_open,
+                filled: false,
+                onSelect: importState.running
+                    ? null
+                    : () => ref.read(importProvider.notifier).scanFolder(),
+              ),
+              const SizedBox(width: AppSpacing.lg),
+              _TvActionButton(
+                label: 'History',
+                icon: Icons.history,
+                filled: false,
+                onSelect: () {
+                  Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder: (BuildContext context) => const TvHistoryPage(),
+                    ),
+                  );
+                },
+              ),
+            ],
+          ),
+          if (importState.running) ...<Widget>[
+            const SizedBox(height: AppSpacing.xl),
+            Text(
+              'Importing ${importState.scanned} of ${importState.total} · ${importState.matched} matched',
+              style: AppTextStyles.bodySecondary,
+            ),
+            const SizedBox(height: AppSpacing.sm),
+            LinearProgressIndicator(
+              value: importState.total == 0
+                  ? null
+                  : importState.scanned / importState.total,
+              backgroundColor: AppColors.progressTrack,
+              valueColor: const AlwaysStoppedAnimation<Color>(
+                AppColors.progressValue,
+              ),
+            ),
+          ],
+          const SizedBox(height: AppSpacing.xl),
+          if (importState.files.isEmpty)
+            const EmptyState(
+              icon: Icons.download,
+              title: 'No downloads yet',
+              message:
+                  'Import videos to see them here. Downloads will show file size, quality and progress.',
+            )
+          else
+            ...importState.files.map((ImportedFileEntry entry) {
+              final String quality = entry.file.quality == null
+                  ? ''
+                  : '${entry.file.quality} · ';
+              return Padding(
+                padding: const EdgeInsets.only(bottom: AppSpacing.md),
+                child: Row(
+                  children: <Widget>[
+                    Expanded(
+                      child: TvFocusable(
+                        borderRadius: AppSpacing.radiusMd,
+                        onSelect: () {
+                          Navigator.of(context).push(
+                            MaterialPageRoute<void>(
+                              builder: (BuildContext context) => PlayerPage(
+                                file: entry.file,
+                                title: entry.matchedTitle,
+                              ),
+                            ),
+                          );
+                        },
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: AppSpacing.lg,
+                            vertical: AppSpacing.md,
+                          ),
+                          decoration: BoxDecoration(
+                            color: AppColors.card,
+                            borderRadius: BorderRadius.circular(
+                              AppSpacing.radiusMd,
+                            ),
+                          ),
+                          child: Row(
+                            children: <Widget>[
+                              const Icon(
+                                Icons.movie,
+                                color: AppColors.secondaryText,
+                                size: 28,
+                              ),
+                              const SizedBox(width: AppSpacing.lg),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: <Widget>[
+                                    Text(
+                                      entry.file.fileName,
+                                      style: AppTextStyles.body,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                    ),
+                                    Text(
+                                      '$quality${entry.file.sizeLabel} · '
+                                      '${entry.matched ? entry.matchedTitle?.title ?? 'Matched' : 'Unmatched'}',
+                                      style: AppTextStyles.caption,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              if (entry.matched)
+                                const Icon(
+                                  Icons.check_circle,
+                                  color: AppColors.accent,
+                                ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                    if (!entry.matched) ...<Widget>[
+                      const SizedBox(width: AppSpacing.md),
+                      TvFocusable(
+                        borderRadius: AppSpacing.radiusMd,
+                        onSelect: () =>
+                            showManualMatchDialog(context, entry),
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: AppSpacing.lg,
+                            vertical: AppSpacing.md,
+                          ),
+                          decoration: BoxDecoration(
+                            color: AppColors.accent,
+                            borderRadius: BorderRadius.circular(
+                              AppSpacing.radiusMd,
+                            ),
+                          ),
+                          child: const Text(
+                            'Match',
+                            style: AppTextStyles.tvButton,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+              );
+            }),
+          const SizedBox(height: AppSpacing.xxl),
+        ],
+      ),
+    );
+  }
+}
+
+class _TvActionButton extends StatelessWidget {
+  const _TvActionButton({
+    required this.label,
+    required this.icon,
+    required this.filled,
+    required this.onSelect,
+  });
+
+  final String label;
+  final IconData icon;
+  final bool filled;
+  final VoidCallback? onSelect;
+
+  @override
+  Widget build(BuildContext context) {
+    return TvFocusable(
+      borderRadius: AppSpacing.radiusMd,
+      onSelect: onSelect,
+      child: Container(
+        padding: const EdgeInsets.symmetric(
+          horizontal: AppSpacing.xl,
+          vertical: AppSpacing.md,
+        ),
+        decoration: BoxDecoration(
+          color: filled ? AppColors.accent : AppColors.card,
+          borderRadius: BorderRadius.circular(AppSpacing.radiusMd),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: <Widget>[
+            Icon(icon, size: 22, color: AppColors.primaryText),
+            const SizedBox(width: AppSpacing.sm),
+            Text(label, style: AppTextStyles.tvButton),
+          ],
+        ),
+      ),
+    );
+  }
+}

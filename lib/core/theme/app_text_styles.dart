@@ -72,4 +72,38 @@ class AppTextStyles {
     fontWeight: FontWeight.w900,
     color: Color(0x33FFFFFF),
   );
+
+  static const TextStyle tvDisplay = TextStyle(
+    fontSize: 48,
+    fontWeight: FontWeight.w800,
+    height: 1.1,
+    color: AppColors.primaryText,
+  );
+
+  static const TextStyle tvHeadline = TextStyle(
+    fontSize: 26,
+    fontWeight: FontWeight.w700,
+    height: 1.2,
+    color: AppColors.primaryText,
+  );
+
+  static const TextStyle tvBody = TextStyle(
+    fontSize: 20,
+    fontWeight: FontWeight.w400,
+    height: 1.45,
+    color: AppColors.primaryText,
+  );
+
+  static const TextStyle tvBodySecondary = TextStyle(
+    fontSize: 20,
+    fontWeight: FontWeight.w400,
+    height: 1.45,
+    color: AppColors.secondaryText,
+  );
+
+  static const TextStyle tvButton = TextStyle(
+    fontSize: 20,
+    fontWeight: FontWeight.w700,
+    color: AppColors.primaryText,
+  );
 }
