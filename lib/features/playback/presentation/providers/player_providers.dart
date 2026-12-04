@@ -197,6 +197,14 @@ class PlayerUiState {
     this.status = PlayerStatus.idle,
     this.pipAvailable = false,
     this.errorMessage,
+    this.screenLocked = false,
+    this.brightness = 1.0,
+    this.abLoopStart,
+    this.abLoopEnd,
+    this.sleepTimerRemaining,
+    this.sleepAtEndOfVideo = false,
+    this.showRemainingTime = false,
+    this.bookmarks = const <Duration>[],
   });
 
   final MediaFile? file;
@@ -207,6 +215,20 @@ class PlayerUiState {
   final PlayerStatus status;
   final bool pipAvailable;
   final String? errorMessage;
+  final bool screenLocked;
+  final double brightness;
+  final Duration? abLoopStart;
+  final Duration? abLoopEnd;
+  final Duration? sleepTimerRemaining;
+  final bool sleepAtEndOfVideo;
+  final bool showRemainingTime;
+  final List<Duration> bookmarks;
+
+  bool get hasAbLoop => abLoopStart != null && abLoopEnd != null;
+
+  bool get hasSleepTimer =>
+      sleepAtEndOfVideo ||
+      (sleepTimerRemaining ?? Duration.zero) > Duration.zero;
 
   PlayerUiState copyWith({
     MediaFile? file,
@@ -217,8 +239,19 @@ class PlayerUiState {
     PlayerStatus? status,
     bool? pipAvailable,
     String? errorMessage,
+    bool? screenLocked,
+    double? brightness,
+    Duration? abLoopStart,
+    Duration? abLoopEnd,
+    Duration? sleepTimerRemaining,
+    bool? sleepAtEndOfVideo,
+    bool? showRemainingTime,
+    List<Duration>? bookmarks,
     bool clearResumed = false,
     bool clearError = false,
+    bool clearAbLoopStart = false,
+    bool clearAbLoopEnd = false,
+    bool clearSleepTimer = false,
   }) {
     return PlayerUiState(
       file: file ?? this.file,
@@ -229,6 +262,18 @@ class PlayerUiState {
       status: status ?? this.status,
       pipAvailable: pipAvailable ?? this.pipAvailable,
       errorMessage: clearError ? null : (errorMessage ?? this.errorMessage),
+      screenLocked: screenLocked ?? this.screenLocked,
+      brightness: brightness ?? this.brightness,
+      abLoopStart: clearAbLoopStart ? null : (abLoopStart ?? this.abLoopStart),
+      abLoopEnd: clearAbLoopEnd ? null : (abLoopEnd ?? this.abLoopEnd),
+      sleepTimerRemaining: clearSleepTimer
+          ? null
+          : (sleepTimerRemaining ?? this.sleepTimerRemaining),
+      sleepAtEndOfVideo: clearSleepTimer
+          ? false
+          : (sleepAtEndOfVideo ?? this.sleepAtEndOfVideo),
+      showRemainingTime: showRemainingTime ?? this.showRemainingTime,
+      bookmarks: bookmarks ?? this.bookmarks,
     );
   }
 }
@@ -237,6 +282,8 @@ class PlayerNotifier extends Notifier<PlayerUiState> {
   Timer? _saveTimer;
   Timer? _hideTimer;
   Timer? _resumeChipTimer;
+  Timer? _sleepTimer;
+  DateTime? _lastAbSeekAt;
   StreamSubscription<PlaybackState>? _stateSubscription;
   Future<void> _commands = Future<void>.value();
   Future<void>? _closeFuture;
@@ -275,6 +322,7 @@ class PlayerNotifier extends Notifier<PlayerUiState> {
     _saveTimer?.cancel();
     _hideTimer?.cancel();
     _resumeChipTimer?.cancel();
+    _sleepTimer?.cancel();
   }
 
   Future<void> _serialize(Future<void> Function() action) {
@@ -415,6 +463,20 @@ class PlayerNotifier extends Notifier<PlayerUiState> {
     }
     if (!previous.completed && next.completed) {
       unawaited(_saveCurrentProgress(force: true));
+      if (state.sleepAtEndOfVideo) {
+        state = state.copyWith(clearSleepTimer: true, controlsVisible: true);
+        unawaited(_service.pause());
+      }
+    }
+    final Duration? a = state.abLoopStart;
+    final Duration? b = state.abLoopEnd;
+    if (a != null && b != null && next.playing && next.position >= b) {
+      final DateTime now = DateTime.now();
+      if (_lastAbSeekAt == null ||
+          now.difference(_lastAbSeekAt!) > const Duration(milliseconds: 500)) {
+        _lastAbSeekAt = now;
+        unawaited(seekTo(a));
+      }
     }
     if (changed) _scheduleHide();
   }
@@ -670,6 +732,128 @@ class PlayerNotifier extends Notifier<PlayerUiState> {
     (PlayerService service) => service.setFit(fit),
     preferences: true,
   );
+
+  Future<void> setAudioDelay(int delayMs) =>
+      _command((PlayerService service) => service.setAudioDelay(delayMs));
+
+  Future<void> setSubtitleDelay(int delayMs) =>
+      _command((PlayerService service) => service.setSubtitleDelay(delayMs));
+
+  Future<void> toggleLoopOne() => _command(
+    (PlayerService service) => service.setLoopOne(!state.playback.loopOne),
+  );
+
+  Future<void> setEqualizerPreset(EqualizerPreset preset) =>
+      _command((PlayerService service) => service.setEqualizerPreset(preset));
+
+  Future<void> loadExternalSubtitle(String path) =>
+      _command((PlayerService service) => service.loadExternalSubtitle(path));
+
+  void toggleScreenLock() {
+    if (!_active || !ref.mounted) return;
+    final bool next = !state.screenLocked;
+    if (next) {
+      _hideTimer?.cancel();
+      state = state.copyWith(screenLocked: true, controlsVisible: false);
+    } else {
+      state = state.copyWith(screenLocked: false, controlsVisible: true);
+      _scheduleHide();
+    }
+  }
+
+  void setBrightness(double brightness) {
+    if (!_active || !ref.mounted) return;
+    state = state.copyWith(brightness: brightness.clamp(0.25, 1.0).toDouble());
+  }
+
+  void adjustBrightnessBy(double delta) =>
+      setBrightness(state.brightness + delta);
+
+  void toggleRemainingTime() {
+    if (!_active || !ref.mounted) return;
+    state = state.copyWith(showRemainingTime: !state.showRemainingTime);
+  }
+
+  void setAbLoopPoint() {
+    if (!_active || !ref.mounted) return;
+    final Duration now = state.playback.position;
+    if (state.abLoopStart == null) {
+      state = state.copyWith(abLoopStart: now, clearAbLoopEnd: true);
+    } else if (state.abLoopEnd == null) {
+      final Duration start = state.abLoopStart!;
+      if (now <= start + const Duration(seconds: 1)) {
+        state = state.copyWith(
+          abLoopStart: now,
+          abLoopEnd: start + const Duration(seconds: 2),
+        );
+      } else {
+        state = state.copyWith(abLoopEnd: now);
+      }
+    } else {
+      clearAbLoop();
+    }
+  }
+
+  void clearAbLoop() {
+    if (!ref.mounted) return;
+    state = state.copyWith(clearAbLoopStart: true, clearAbLoopEnd: true);
+  }
+
+  void setSleepTimer(Duration? duration, {bool atEnd = false}) {
+    _sleepTimer?.cancel();
+    if (!ref.mounted) return;
+    if (!atEnd && (duration == null || duration <= Duration.zero)) {
+      state = state.copyWith(clearSleepTimer: true);
+      return;
+    }
+    if (atEnd) {
+      state = state.copyWith(clearSleepTimer: true, sleepAtEndOfVideo: true);
+      return;
+    }
+    state = state.copyWith(
+      sleepTimerRemaining: duration,
+      sleepAtEndOfVideo: false,
+    );
+    final int session = _session;
+    _sleepTimer = Timer.periodic(const Duration(seconds: 1), (Timer timer) {
+      if (!_isCurrent(session)) {
+        timer.cancel();
+        return;
+      }
+      final Duration remaining = state.sleepTimerRemaining ?? Duration.zero;
+      if (remaining <= const Duration(seconds: 1)) {
+        timer.cancel();
+        state = state.copyWith(clearSleepTimer: true, controlsVisible: true);
+        unawaited(_service.pause());
+      } else {
+        state = state.copyWith(
+          sleepTimerRemaining: remaining - const Duration(seconds: 1),
+        );
+      }
+    });
+  }
+
+  void addBookmark() {
+    if (!_active || !ref.mounted) return;
+    final Duration current = state.playback.position;
+    final bool exists = state.bookmarks.any(
+      (Duration b) => (b - current).abs() < const Duration(seconds: 2),
+    );
+    if (exists) return;
+    final List<Duration> updated = List<Duration>.from(state.bookmarks)
+      ..add(current)
+      ..sort();
+    state = state.copyWith(bookmarks: updated);
+  }
+
+  void removeBookmark(Duration bookmark) {
+    if (!ref.mounted) return;
+    state = state.copyWith(
+      bookmarks: state.bookmarks
+          .where((Duration b) => b != bookmark)
+          .toList(growable: false),
+    );
+  }
 
   Future<void> enterPip() async {
     if (!_active || !state.pipAvailable) return;

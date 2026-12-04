@@ -17,6 +17,10 @@ class PlaybackState {
     this.fit = VideoFit.contain,
     this.completed = false,
     this.volume = 1.0,
+    this.audioDelayMs = 0,
+    this.subtitleDelayMs = 0,
+    this.loopOne = false,
+    this.equalizerPreset = EqualizerPreset.flat,
   });
 
   static const PlaybackState initial = PlaybackState();
@@ -35,6 +39,10 @@ class PlaybackState {
   final VideoFit fit;
   final bool completed;
   final double volume;
+  final int audioDelayMs;
+  final int subtitleDelayMs;
+  final bool loopOne;
+  final EqualizerPreset equalizerPreset;
 
   double get progress =>
       PlaybackMath.fraction(position.inMilliseconds, duration.inMilliseconds);
@@ -54,6 +62,10 @@ class PlaybackState {
     VideoFit? fit,
     bool? completed,
     double? volume,
+    int? audioDelayMs,
+    int? subtitleDelayMs,
+    bool? loopOne,
+    EqualizerPreset? equalizerPreset,
   }) {
     return PlaybackState(
       position: position ?? this.position,
@@ -70,6 +82,10 @@ class PlaybackState {
       fit: fit ?? this.fit,
       completed: completed ?? this.completed,
       volume: volume ?? this.volume,
+      audioDelayMs: audioDelayMs ?? this.audioDelayMs,
+      subtitleDelayMs: subtitleDelayMs ?? this.subtitleDelayMs,
+      loopOne: loopOne ?? this.loopOne,
+      equalizerPreset: equalizerPreset ?? this.equalizerPreset,
     );
   }
 }

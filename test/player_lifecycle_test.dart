@@ -64,6 +64,9 @@ class ControlledPlayer extends Fake implements PlayerService {
   }
 
   @override
+  Future<void> pause() async => emit(playback.copyWith(playing: false));
+
+  @override
   Future<void> togglePlay() async {
     concurrent++;
     if (concurrent > maxConcurrent) maxConcurrent = concurrent;
@@ -284,6 +287,53 @@ void main() {
         scope.read(playerControllerProvider).playback.position,
         const Duration(seconds: 3),
       );
+    },
+  );
+
+  testWidgets(
+    'Screen lock, brightness, A-B loop, and sleep timer update state cleanly',
+    (tester) async {
+      initialize(tester);
+      await drive(tester, notifier.open(file(1), null));
+
+      notifier.toggleScreenLock();
+      expect(scope.read(playerControllerProvider).screenLocked, isTrue);
+      expect(scope.read(playerControllerProvider).controlsVisible, isFalse);
+      notifier.toggleScreenLock();
+      expect(scope.read(playerControllerProvider).screenLocked, isFalse);
+
+      notifier.setBrightness(0.5);
+      notifier.adjustBrightnessBy(-0.4);
+      expect(scope.read(playerControllerProvider).brightness, 0.25);
+
+      player.emit(
+        player.playback.copyWith(position: const Duration(seconds: 10)),
+      );
+      notifier.setAbLoopPoint();
+      player.emit(
+        player.playback.copyWith(position: const Duration(seconds: 25)),
+      );
+      notifier.setAbLoopPoint();
+      expect(scope.read(playerControllerProvider).hasAbLoop, isTrue);
+
+      // Crossing B wraps back to A.
+      player.emit(
+        player.playback.copyWith(
+          position: const Duration(seconds: 26),
+          playing: true,
+        ),
+      );
+      await tester.pump();
+      expect(player.playback.position, const Duration(seconds: 10));
+
+      notifier.clearAbLoop();
+      expect(scope.read(playerControllerProvider).hasAbLoop, isFalse);
+
+      notifier.setSleepTimer(const Duration(seconds: 2));
+      expect(scope.read(playerControllerProvider).hasSleepTimer, isTrue);
+      await tester.pump(const Duration(seconds: 3));
+      expect(player.playback.playing, isFalse);
+      expect(scope.read(playerControllerProvider).hasSleepTimer, isFalse);
     },
   );
 }

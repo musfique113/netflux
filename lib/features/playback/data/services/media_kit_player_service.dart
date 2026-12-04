@@ -133,7 +133,7 @@ class MediaKitPlayerService implements PlayerService {
     );
     _subscriptions.add(
       _player.stream.volume.listen((double value) {
-        _update(volume: (value / 100).clamp(0, 1).toDouble());
+        _update(volume: (value / 100).clamp(0, 1.5).toDouble());
       }),
     );
     _subscriptions.add(
@@ -299,7 +299,7 @@ class MediaKitPlayerService implements PlayerService {
 
   @override
   Future<void> setRate(double rate) async {
-    final double clamped = rate.clamp(0.5, 2.0).toDouble();
+    final double clamped = rate.clamp(0.25, 3.0).toDouble();
     _preferences = _preferences.copyWith(rate: clamped);
     await _player.setRate(clamped);
     _update(rate: clamped);
@@ -308,7 +308,7 @@ class MediaKitPlayerService implements PlayerService {
 
   @override
   Future<void> setVolume(double volume) async {
-    final double clamped = volume.clamp(0, 1).toDouble();
+    final double clamped = volume.clamp(0, 1.5).toDouble();
     _preferences = _preferences.copyWith(volume: clamped);
     await _player.setVolume(clamped * 100);
     _update(volume: clamped);
@@ -382,6 +382,15 @@ class MediaKitPlayerService implements PlayerService {
     await _savePreferences();
   }
 
+  Future<void> _setMpvProperty(String name, String value) async {
+    try {
+      final PlatformPlayer? platform = _player.platform;
+      if (platform is NativePlayer) {
+        await platform.setProperty(name, value);
+      }
+    } catch (_) {}
+  }
+
   @override
   Future<void> setFit(VideoFit fit) async {
     _preferences = _preferences.copyWith(fit: fit);
@@ -390,10 +399,65 @@ class MediaKitPlayerService implements PlayerService {
   }
 
   @override
+  Future<void> setAudioDelay(int delayMs) async {
+    final int clamped = delayMs.clamp(-5000, 5000);
+    await _setMpvProperty('audio-delay', (clamped / 1000.0).toStringAsFixed(3));
+    _current = _current.copyWith(audioDelayMs: clamped);
+    _emit();
+  }
+
+  @override
+  Future<void> setSubtitleDelay(int delayMs) async {
+    final int clamped = delayMs.clamp(-10000, 10000);
+    await _setMpvProperty('sub-delay', (clamped / 1000.0).toStringAsFixed(3));
+    _current = _current.copyWith(subtitleDelayMs: clamped);
+    _emit();
+  }
+
+  @override
+  Future<void> setLoopOne(bool loop) async {
+    await _player.setPlaylistMode(
+      loop ? PlaylistMode.single : PlaylistMode.none,
+    );
+    _current = _current.copyWith(loopOne: loop);
+    _emit();
+  }
+
+  @override
+  Future<void> setEqualizerPreset(EqualizerPreset preset) async {
+    await _setMpvProperty('af', preset.mpvFilter);
+    _current = _current.copyWith(equalizerPreset: preset);
+    _emit();
+  }
+
+  @override
+  Future<void> loadExternalSubtitle(String path) async {
+    _externalSubtitlePath = path;
+    final String trackId = 'external:$path';
+    final List<TrackInfo> updated =
+        List<TrackInfo>.from(
+          _current.subtitleTracks.where((TrackInfo t) => !t.isExternal),
+        )..add(
+          TrackInfo(
+            id: trackId,
+            kind: TrackKind.subtitle,
+            title: p.basename(path),
+            isExternal: true,
+          ),
+        );
+    _update(subtitleTracks: updated);
+    await setSubtitleTrack(trackId);
+  }
+
+  @override
   Future<void> stop() async {
     _pendingSeek = null;
     _currentFile = null;
     _externalSubtitlePath = null;
+    await _setMpvProperty('audio-delay', '0');
+    await _setMpvProperty('sub-delay', '0');
+    await _setMpvProperty('af', '');
+    await _player.setPlaylistMode(PlaylistMode.none);
     await _player.stop();
     _current = PlaybackState.initial.copyWith(
       rate: _preferences.rate,

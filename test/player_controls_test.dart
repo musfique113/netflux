@@ -242,5 +242,62 @@ void main() {
       await _pumpOverlay(tester, _uiState(pipAvailable: false));
       expect(find.text('PiP'), findsNothing);
     });
+
+    testWidgets(
+      'VLC controls support lock, tools, loop, and remaining time toggle',
+      (WidgetTester tester) async {
+        bool locked = false;
+        bool openedTools = false;
+        bool looped = false;
+        bool toggledRemaining = false;
+        final PlayerUiState state = _uiState().copyWith(
+          showRemainingTime: true,
+          playback: _uiState().playback.copyWith(
+            fit: VideoFit.ratio16x9,
+            volume: 1.35,
+            loopOne: true,
+          ),
+        );
+        await tester.pumpWidget(
+          MaterialApp(
+            home: Scaffold(
+              body: PlayerControlsOverlay(
+                uiState: state,
+                onBack: () {},
+                onTogglePlay: () {},
+                onSeekBy: (_) {},
+                onSeekTo: (_) {},
+                onSetRate: (_) {},
+                onSetAudioTrack: (_) {},
+                onSetSubtitleTrack: (_) {},
+                onSetFit: () {},
+                onEnterPip: () {},
+                onToggleMute: () {},
+                onOpenSubtitleStyle: () {},
+                onToggleLock: () => locked = true,
+                onOpenTools: () => openedTools = true,
+                onToggleLoop: () => looped = true,
+                onToggleRemainingTime: () => toggledRemaining = true,
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.text('-8:00'), findsOneWidget);
+        expect(find.text('16:9'), findsOneWidget);
+        expect(find.text('135%'), findsOneWidget);
+
+        await tester.tap(find.byTooltip('Lock screen'));
+        await tester.tap(find.byTooltip('Player tools'));
+        await tester.tap(find.text('Loop'));
+        await tester.tap(find.text('-8:00'));
+
+        expect(locked, isTrue);
+        expect(openedTools, isTrue);
+        expect(looped, isTrue);
+        expect(toggledRemaining, isTrue);
+      },
+    );
   });
 }

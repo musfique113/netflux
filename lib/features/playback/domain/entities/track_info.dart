@@ -26,7 +26,7 @@ class TrackInfo {
   }
 }
 
-enum VideoFit { contain, cover, fill }
+enum VideoFit { contain, cover, fill, ratio16x9, ratio4x3, ratio21x9 }
 
 extension VideoFitLabel on VideoFit {
   String get label {
@@ -37,6 +37,61 @@ extension VideoFitLabel on VideoFit {
         return 'Fill';
       case VideoFit.fill:
         return 'Stretch';
+      case VideoFit.ratio16x9:
+        return '16:9';
+      case VideoFit.ratio4x3:
+        return '4:3';
+      case VideoFit.ratio21x9:
+        return '21:9';
+    }
+  }
+
+  double? get forcedAspectRatio {
+    switch (this) {
+      case VideoFit.ratio16x9:
+        return 16 / 9;
+      case VideoFit.ratio4x3:
+        return 4 / 3;
+      case VideoFit.ratio21x9:
+        return 21 / 9;
+      case VideoFit.contain:
+      case VideoFit.cover:
+      case VideoFit.fill:
+        return null;
+    }
+  }
+}
+
+enum EqualizerPreset { flat, cinema, clearVoice, bassBoost, nightMode }
+
+extension EqualizerPresetMeta on EqualizerPreset {
+  String get label {
+    switch (this) {
+      case EqualizerPreset.flat:
+        return 'Flat';
+      case EqualizerPreset.cinema:
+        return 'Cinema';
+      case EqualizerPreset.clearVoice:
+        return 'Clear Voice';
+      case EqualizerPreset.bassBoost:
+        return 'Bass Boost';
+      case EqualizerPreset.nightMode:
+        return 'Night Mode';
+    }
+  }
+
+  String get mpvFilter {
+    switch (this) {
+      case EqualizerPreset.flat:
+        return '';
+      case EqualizerPreset.cinema:
+        return 'lavfi=[equalizer=f=80:t=q:w=1:g=4,equalizer=f=12000:t=q:w=1:g=3]';
+      case EqualizerPreset.clearVoice:
+        return 'lavfi=[highpass=f=120,equalizer=f=2400:t=q:w=1.2:g=5]';
+      case EqualizerPreset.bassBoost:
+        return 'lavfi=[equalizer=f=60:t=q:w=1:g=6,equalizer=f=140:t=q:w=1:g=4]';
+      case EqualizerPreset.nightMode:
+        return 'lavfi=[acompressor=threshold=-24dB:ratio=4:attack=20:release=250]';
     }
   }
 }

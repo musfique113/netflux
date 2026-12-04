@@ -19,6 +19,7 @@ import '../../domain/utils/playback_rates.dart';
 import '../providers/player_providers.dart';
 import '../widgets/keyboard_shortcuts.dart';
 import '../widgets/tv_player_keys.dart';
+import '../widgets/vlc_player_sheets.dart';
 
 BoxFit _boxFitFor(VideoFit fit) {
   switch (fit) {
@@ -27,19 +28,17 @@ BoxFit _boxFitFor(VideoFit fit) {
     case VideoFit.cover:
       return BoxFit.cover;
     case VideoFit.fill:
+    case VideoFit.ratio16x9:
+    case VideoFit.ratio4x3:
+    case VideoFit.ratio21x9:
       return BoxFit.fill;
   }
 }
 
 VideoFit _nextFit(VideoFit fit) {
-  switch (fit) {
-    case VideoFit.contain:
-      return VideoFit.cover;
-    case VideoFit.cover:
-      return VideoFit.fill;
-    case VideoFit.fill:
-      return VideoFit.contain;
-  }
+  final List<VideoFit> values = VideoFit.values;
+  final int nextIndex = (values.indexOf(fit) + 1) % values.length;
+  return values[nextIndex];
 }
 
 class PlayerPage extends ConsumerStatefulWidget {
@@ -52,6 +51,8 @@ class PlayerPage extends ConsumerStatefulWidget {
   ConsumerState<PlayerPage> createState() => _PlayerPageState();
 }
 
+enum _DragMode { none, brightness, volume, seek }
+
 class _PlayerPageState extends ConsumerState<PlayerPage> {
   final FocusNode _rootFocusNode = FocusNode();
   final FocusNode _desktopFocusNode = FocusNode();
@@ -61,8 +62,25 @@ class _PlayerPageState extends ConsumerState<PlayerPage> {
   final FocusNode _subtitleFocusNode = FocusNode();
   final FocusNode _fitFocusNode = FocusNode();
   final FocusNode _pipFocusNode = FocusNode();
+  final FocusNode _toolsFocusNode = FocusNode();
+
   bool _playFocusedOnce = false;
   bool _leaving = false;
+  bool _tvDrawerOpen = false;
+  bool _showUnlockPill = false;
+
+  // VLC gesture HUD state
+  _DragMode _dragMode = _DragMode.none;
+  double? _longPressSavedRate;
+  Duration? _gestureSeekTarget;
+  Duration _gestureSeekDelta = Duration.zero;
+  IconData? _hudIcon;
+  String? _hudLabel;
+  double? _hudProgress;
+  bool _hudBoost = false;
+  Timer? _hudTimer;
+  Timer? _unlockTimer;
+
   late final PlayerNotifier _notifier;
   late final AppLifecycleListener _lifecycleListener;
 
@@ -83,6 +101,8 @@ class _PlayerPageState extends ConsumerState<PlayerPage> {
 
   @override
   void dispose() {
+    _hudTimer?.cancel();
+    _unlockTimer?.cancel();
     _lifecycleListener.dispose();
     unawaited(_notifier.close());
     _rootFocusNode.dispose();
@@ -93,6 +113,7 @@ class _PlayerPageState extends ConsumerState<PlayerPage> {
     _subtitleFocusNode.dispose();
     _fitFocusNode.dispose();
     _pipFocusNode.dispose();
+    _toolsFocusNode.dispose();
     super.dispose();
   }
 
@@ -104,6 +125,7 @@ class _PlayerPageState extends ConsumerState<PlayerPage> {
   }
 
   bool _isFocusInMenu() {
+    if (_tvDrawerOpen) return true;
     final FocusNode? primary = FocusManager.instance.primaryFocus;
     if (primary == null) {
       return false;
@@ -112,13 +134,13 @@ class _PlayerPageState extends ConsumerState<PlayerPage> {
         primary == _audioFocusNode ||
         primary == _subtitleFocusNode ||
         primary == _fitFocusNode ||
-        primary == _pipFocusNode;
+        primary == _pipFocusNode ||
+        primary == _toolsFocusNode;
   }
 
   void _handleTvAction(TvPlayerKeyAction action, bool isTv) {
-    if (!isTv) {
-      return;
-    }
+    if (!isTv) return;
+    if (_tvDrawerOpen) return;
     final PlayerNotifier notifier = ref.read(playerControllerProvider.notifier);
     final bool inMenu = _isFocusInMenu();
     switch (action) {
@@ -171,6 +193,10 @@ class _PlayerPageState extends ConsumerState<PlayerPage> {
       case PlayerShortcutAction.speedDown:
         unawaited(notifier.cycleRate(faster: false));
       case PlayerShortcutAction.closeOrExitFullscreen:
+        if (_tvDrawerOpen) {
+          setState(() => _tvDrawerOpen = false);
+          return;
+        }
         if (await DesktopWindow.isFullscreen()) {
           await DesktopWindow.exitFullscreen();
         } else if (mounted) {
@@ -178,6 +204,190 @@ class _PlayerPageState extends ConsumerState<PlayerPage> {
         }
       case PlayerShortcutAction.none:
         break;
+    }
+  }
+
+  void _showHud({
+    required IconData icon,
+    required String label,
+    double? progress,
+    bool boost = false,
+    Duration autoHide = const Duration(milliseconds: 900),
+  }) {
+    _hudTimer?.cancel();
+    setState(() {
+      _hudIcon = icon;
+      _hudLabel = label;
+      _hudProgress = progress;
+      _hudBoost = boost;
+    });
+    _hudTimer = Timer(autoHide, () {
+      if (!mounted) return;
+      setState(() {
+        _hudIcon = null;
+        _hudLabel = null;
+        _hudProgress = null;
+        _hudBoost = false;
+      });
+    });
+  }
+
+  void _revealUnlockPill() {
+    _unlockTimer?.cancel();
+    setState(() => _showUnlockPill = true);
+    _unlockTimer = Timer(const Duration(seconds: 3), () {
+      if (mounted) setState(() => _showUnlockPill = false);
+    });
+  }
+
+  Future<void> _switchEpisode(MediaFile episodeFile) async {
+    await _notifier.open(episodeFile, widget.title);
+  }
+
+  List<MediaFile> _sortedEpisodes(PlayerUiState uiState) {
+    final int? dbId = uiState.title?.dbId;
+    if (dbId == null) return const <MediaFile>[];
+    final List<MediaFile> raw =
+        ref.watch(filesForTitleProvider(dbId)).value ?? const <MediaFile>[];
+    final List<MediaFile> available = raw
+        .where((MediaFile f) => f.isAvailable)
+        .toList();
+    available.sort((MediaFile a, MediaFile b) {
+      final int s = (a.season ?? 1).compareTo(b.season ?? 1);
+      if (s != 0) return s;
+      final int e = (a.episode ?? 9999).compareTo(b.episode ?? 9999);
+      if (e != 0) return e;
+      return a.displayName.compareTo(b.displayName);
+    });
+    return available;
+  }
+
+  PlayerUiState get _currentUi => ref.read(playerControllerProvider);
+
+  void _onDoubleTapZone(TapDownDetails details, double width, PlaybackState p) {
+    if (_currentUi.screenLocked || _currentUi.status != PlayerStatus.ready) {
+      return;
+    }
+    final bool isLeft = details.localPosition.dx < width * 0.45;
+    final Duration offset = Duration(seconds: isLeft ? -10 : 10);
+    unawaited(_notifier.seekBy(offset));
+    _showHud(
+      icon: isLeft ? Icons.replay_10 : Icons.forward_10,
+      label: isLeft ? '-10s' : '+10s',
+    );
+  }
+
+  void _onVerticalDragStart(DragStartDetails details, double width) {
+    if (_currentUi.screenLocked || _currentUi.status != PlayerStatus.ready) {
+      _dragMode = _DragMode.none;
+      return;
+    }
+    _dragMode = details.localPosition.dx < width * 0.5
+        ? _DragMode.brightness
+        : _DragMode.volume;
+  }
+
+  void _onVerticalDragUpdate(DragUpdateDetails details, double height) {
+    if (_dragMode == _DragMode.none || height <= 0) return;
+    final double delta = -(details.primaryDelta ?? 0) / (height * 0.55);
+    if (_dragMode == _DragMode.brightness) {
+      _notifier.adjustBrightnessBy(delta);
+      final double b = _currentUi.brightness;
+      _showHud(
+        icon: b > 0.6 ? Icons.brightness_high : Icons.brightness_medium,
+        label: 'Brightness ${(b * 100).round()}%',
+        progress: b,
+      );
+    } else if (_dragMode == _DragMode.volume) {
+      final double nextVol = (_currentUi.playback.volume + delta * 1.3)
+          .clamp(0.0, 1.5)
+          .toDouble();
+      unawaited(_notifier.setVolume(nextVol));
+      _showHud(
+        icon: nextVol <= 0.01 ? Icons.volume_off : Icons.volume_up,
+        label: 'Volume ${(nextVol * 100).round()}%',
+        progress: (nextVol / 1.5).clamp(0.0, 1.0),
+        boost: nextVol > 1.0,
+      );
+    }
+  }
+
+  void _onHorizontalDragStart(
+    DragStartDetails details,
+    PlaybackState playback,
+  ) {
+    if (_currentUi.screenLocked ||
+        _currentUi.status != PlayerStatus.ready ||
+        playback.duration <= Duration.zero) {
+      _dragMode = _DragMode.none;
+      return;
+    }
+    _dragMode = _DragMode.seek;
+    _gestureSeekDelta = Duration.zero;
+    _gestureSeekTarget = playback.position;
+  }
+
+  void _onHorizontalDragUpdate(
+    DragUpdateDetails details,
+    double width,
+    PlaybackState playback,
+  ) {
+    if (_dragMode != _DragMode.seek || width <= 0) return;
+    final double deltaSec =
+        ((details.primaryDelta ?? 0) / width) * 120.0; // full swipe = +/-120s
+    _gestureSeekDelta += Duration(milliseconds: (deltaSec * 1000).round());
+    final Duration raw = playback.position + _gestureSeekDelta;
+    final Duration clamped = raw < Duration.zero
+        ? Duration.zero
+        : (raw > playback.duration ? playback.duration : raw);
+    _gestureSeekTarget = clamped;
+    final int secs = _gestureSeekDelta.inSeconds;
+    final String sign = secs >= 0 ? '+' : '';
+    _showHud(
+      icon: secs >= 0 ? Icons.fast_forward : Icons.fast_rewind,
+      label: '$sign${secs}s · ${formatDuration(clamped)}',
+      progress: playback.duration.inMilliseconds > 0
+          ? clamped.inMilliseconds / playback.duration.inMilliseconds
+          : 0,
+      autoHide: const Duration(seconds: 2),
+    );
+  }
+
+  void _onHorizontalDragEnd(DragEndDetails details) {
+    if (_dragMode == _DragMode.seek && _gestureSeekTarget != null) {
+      unawaited(_notifier.seekTo(_gestureSeekTarget!));
+    }
+    _dragMode = _DragMode.none;
+    _gestureSeekTarget = null;
+    _gestureSeekDelta = Duration.zero;
+  }
+
+  void _onLongPressStart(PlaybackState playback) {
+    if (_currentUi.screenLocked || _currentUi.status != PlayerStatus.ready) {
+      return;
+    }
+    _longPressSavedRate = playback.rate;
+    unawaited(_notifier.setRate(2.0));
+    _showHud(
+      icon: Icons.fast_forward,
+      label: '2.0x Speed',
+      autoHide: const Duration(seconds: 10),
+    );
+  }
+
+  void _onLongPressEnd() {
+    if (_longPressSavedRate != null) {
+      unawaited(_notifier.setRate(_longPressSavedRate!));
+      _longPressSavedRate = null;
+      _hudTimer?.cancel();
+      if (mounted) {
+        setState(() {
+          _hudIcon = null;
+          _hudLabel = null;
+          _hudProgress = null;
+          _hudBoost = false;
+        });
+      }
     }
   }
 
@@ -191,19 +401,36 @@ class _PlayerPageState extends ConsumerState<PlayerPage> {
         .videoController;
     final SubtitleStyle style = playback.subtitleStyle;
     final bool isTv = ref.watch(tvModeProvider).value ?? false;
+
+    final List<MediaFile> episodes = _sortedEpisodes(uiState);
+    final int currentEpIdx = episodes.indexWhere(
+      (MediaFile f) => f.filePath == uiState.file?.filePath,
+    );
+    final MediaFile? prevEpisode = currentEpIdx > 0
+        ? episodes[currentEpIdx - 1]
+        : null;
+    final MediaFile? nextEpisode =
+        (currentEpIdx >= 0 && currentEpIdx + 1 < episodes.length)
+        ? episodes[currentEpIdx + 1]
+        : null;
+    final bool showUpNext =
+        nextEpisode != null &&
+        !playback.loopOne &&
+        uiState.status == PlayerStatus.ready &&
+        playback.duration > const Duration(seconds: 30) &&
+        (playback.completed ||
+            (playback.duration - playback.position) <=
+                const Duration(seconds: 15));
+
     ref.listen<bool>(
       playerControllerProvider.select((PlayerUiState s) => s.controlsVisible),
       (bool? previous, bool next) {
-        if (!mounted || !isTv) {
-          return;
-        }
+        if (!mounted || !isTv) return;
         WidgetsBinding.instance.addPostFrameCallback((_) {
-          if (!mounted) {
-            return;
-          }
+          if (!mounted) return;
           if (next) {
             _playFocusNode.requestFocus();
-          } else {
+          } else if (!_tvDrawerOpen) {
             _rootFocusNode.requestFocus();
           }
         });
@@ -212,15 +439,45 @@ class _PlayerPageState extends ConsumerState<PlayerPage> {
     if (isTv && uiState.controlsVisible && !_playFocusedOnce) {
       _playFocusedOnce = true;
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) {
-          _playFocusNode.requestFocus();
-        }
+        if (mounted) _playFocusNode.requestFocus();
       });
     }
+
+    final Widget videoWidget = Video(
+      controller: controller,
+      fit: _boxFitFor(playback.fit),
+      fill: Colors.black,
+      controls: null,
+      pauseUponEnteringBackgroundMode: false,
+      subtitleViewConfiguration: SubtitleViewConfiguration(
+        style: TextStyle(
+          height: 1.4,
+          fontSize: style.fontSize,
+          color: Color(style.color),
+          backgroundColor: Color(style.backgroundColor),
+        ),
+        padding: EdgeInsets.fromLTRB(16, 0, 16, style.bottomPadding),
+      ),
+    );
+    final double? forcedRatio = playback.fit.forcedAspectRatio;
+    final Widget fittedVideo = forcedRatio == null
+        ? videoWidget
+        : Center(
+            child: AspectRatio(aspectRatio: forcedRatio, child: videoWidget),
+          );
+
+    TapDownDetails? lastDoubleTapDown;
+
     return PopScope(
       canPop: false,
       onPopInvokedWithResult: (bool didPop, Object? result) {
-        if (!didPop) unawaited(_leavePlayer());
+        if (!didPop) {
+          if (_tvDrawerOpen) {
+            setState(() => _tvDrawerOpen = false);
+          } else {
+            unawaited(_leavePlayer());
+          }
+        }
       },
       child: Scaffold(
         backgroundColor: Colors.black,
@@ -236,157 +493,341 @@ class _PlayerPageState extends ConsumerState<PlayerPage> {
             shouldHandle: (_) => !_isFocusInMenu(),
             onAction: (TvPlayerKeyAction action) =>
                 _handleTvAction(action, isTv),
-            child: Stack(
-              fit: StackFit.expand,
-              children: <Widget>[
-                GestureDetector(
-                  behavior: HitTestBehavior.opaque,
-                  onTap: () => notifier.toggleControls(),
-                  child: Video(
-                    controller: controller,
-                    fit: _boxFitFor(playback.fit),
-                    fill: Colors.black,
-                    controls: null,
-                    pauseUponEnteringBackgroundMode: false,
-                    subtitleViewConfiguration: SubtitleViewConfiguration(
-                      style: TextStyle(
-                        height: 1.4,
-                        fontSize: style.fontSize,
-                        color: Color(style.color),
-                        backgroundColor: Color(style.backgroundColor),
-                      ),
-                      padding: EdgeInsets.fromLTRB(
-                        16,
-                        0,
-                        16,
-                        style.bottomPadding,
-                      ),
+            child: LayoutBuilder(
+              builder: (BuildContext context, BoxConstraints box) {
+                return Stack(
+                  fit: StackFit.expand,
+                  children: <Widget>[
+                    // Video + VLC gesture layer
+                    GestureDetector(
+                      behavior: HitTestBehavior.opaque,
+                      onTap: () {
+                        if (uiState.screenLocked) {
+                          _revealUnlockPill();
+                        } else {
+                          notifier.toggleControls();
+                        }
+                      },
+                      onDoubleTapDown: (TapDownDetails d) =>
+                          lastDoubleTapDown = d,
+                      onDoubleTap: isTv || lastDoubleTapDown == null
+                          ? null
+                          : () => _onDoubleTapZone(
+                              lastDoubleTapDown!,
+                              box.maxWidth,
+                              playback,
+                            ),
+                      onVerticalDragStart: isTv
+                          ? null
+                          : (DragStartDetails d) =>
+                                _onVerticalDragStart(d, box.maxWidth),
+                      onVerticalDragUpdate: isTv
+                          ? null
+                          : (DragUpdateDetails d) =>
+                                _onVerticalDragUpdate(d, box.maxHeight),
+                      onVerticalDragEnd: isTv
+                          ? null
+                          : (_) => _dragMode = _DragMode.none,
+                      onHorizontalDragStart: isTv
+                          ? null
+                          : (DragStartDetails d) =>
+                                _onHorizontalDragStart(d, playback),
+                      onHorizontalDragUpdate: isTv
+                          ? null
+                          : (DragUpdateDetails d) => _onHorizontalDragUpdate(
+                              d,
+                              box.maxWidth,
+                              playback,
+                            ),
+                      onHorizontalDragEnd: isTv ? null : _onHorizontalDragEnd,
+                      onLongPressStart: isTv
+                          ? null
+                          : (_) => _onLongPressStart(playback),
+                      onLongPressEnd: isTv ? null : (_) => _onLongPressEnd(),
+                      child: fittedVideo,
                     ),
-                  ),
-                ),
-                if (uiState.status == PlayerStatus.loading)
-                  const Center(
-                    child: CircularProgressIndicator(color: AppColors.accent),
-                  ),
-                if (uiState.status == PlayerStatus.error)
-                  Center(
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: <Widget>[
-                        const Icon(
-                          Icons.error_outline,
+
+                    // Software brightness filter overlay
+                    if (uiState.brightness < 0.99)
+                      IgnorePointer(
+                        child: ColoredBox(
+                          color: Colors.black.withValues(
+                            alpha: ((1.0 - uiState.brightness) * 0.75).clamp(
+                              0.0,
+                              0.65,
+                            ),
+                          ),
+                        ),
+                      ),
+
+                    if (uiState.status == PlayerStatus.loading)
+                      const Center(
+                        child: CircularProgressIndicator(
                           color: AppColors.accent,
-                          size: 48,
                         ),
-                        const SizedBox(height: AppSpacing.md),
-                        Padding(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: AppSpacing.xl,
-                          ),
-                          child: Text(
-                            uiState.errorMessage ?? 'Could not play this file.',
-                            style: AppTextStyles.body,
-                            textAlign: TextAlign.center,
-                          ),
-                        ),
-                        const SizedBox(height: AppSpacing.md),
-                        ElevatedButton(
-                          onPressed: _leavePlayer,
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: AppColors.accent,
-                            foregroundColor: AppColors.primaryText,
-                          ),
-                          child: const Text('Go back'),
-                        ),
-                      ],
-                    ),
-                  ),
-                if (uiState.status == PlayerStatus.ready &&
-                    playback.buffering &&
-                    playback.playing)
-                  const Center(
-                    child: SizedBox(
-                      width: 36,
-                      height: 36,
-                      child: CircularProgressIndicator(
-                        color: AppColors.primaryText,
-                        strokeWidth: 3,
                       ),
-                    ),
-                  ),
-                if (uiState.resumedFrom != null)
-                  Positioned(
-                    top: AppSpacing.xl,
-                    left: 0,
-                    right: 0,
-                    child: Center(
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: AppSpacing.md,
-                          vertical: AppSpacing.sm,
+                    if (uiState.status == PlayerStatus.error)
+                      Center(
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: <Widget>[
+                            const Icon(
+                              Icons.error_outline,
+                              color: AppColors.accent,
+                              size: 48,
+                            ),
+                            const SizedBox(height: AppSpacing.md),
+                            Padding(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: AppSpacing.xl,
+                              ),
+                              child: Text(
+                                uiState.errorMessage ??
+                                    'Could not play this file.',
+                                style: AppTextStyles.body,
+                                textAlign: TextAlign.center,
+                              ),
+                            ),
+                            const SizedBox(height: AppSpacing.md),
+                            ElevatedButton(
+                              onPressed: _leavePlayer,
+                              style: ElevatedButton.styleFrom(
+                                backgroundColor: AppColors.accent,
+                                foregroundColor: AppColors.primaryText,
+                              ),
+                              child: const Text('Go back'),
+                            ),
+                          ],
                         ),
-                        decoration: BoxDecoration(
-                          color: const Color(0xCC000000),
+                      ),
+                    if (uiState.status == PlayerStatus.ready &&
+                        playback.buffering &&
+                        playback.playing)
+                      const Center(
+                        child: SizedBox(
+                          width: 36,
+                          height: 36,
+                          child: CircularProgressIndicator(
+                            color: AppColors.primaryText,
+                            strokeWidth: 3,
+                          ),
+                        ),
+                      ),
+
+                    // Resume banner
+                    if (uiState.resumedFrom != null)
+                      Positioned(
+                        top: AppSpacing.xl,
+                        left: 0,
+                        right: 0,
+                        child: Center(
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: AppSpacing.md,
+                              vertical: AppSpacing.sm,
+                            ),
+                            decoration: BoxDecoration(
+                              color: const Color(0xCC000000),
+                              borderRadius: BorderRadius.circular(
+                                AppSpacing.radiusMd,
+                              ),
+                            ),
+                            child: Text(
+                              'Resumed from ${formatDuration(uiState.resumedFrom!)}',
+                              style: AppTextStyles.body,
+                            ),
+                          ),
+                        ),
+                      ),
+
+                    // VLC Gesture HUD Pill
+                    if (_hudIcon != null && _hudLabel != null)
+                      Center(
+                        child: IgnorePointer(
+                          child: VlcHudPill(
+                            icon: _hudIcon!,
+                            label: _hudLabel!,
+                            progress: _hudProgress,
+                            boost: _hudBoost,
+                          ),
+                        ),
+                      ),
+
+                    // Screen lock unlock pill
+                    if (uiState.screenLocked && _showUnlockPill)
+                      Positioned(
+                        bottom: AppSpacing.xxl,
+                        left: 0,
+                        right: 0,
+                        child: Center(
+                          child: ElevatedButton.icon(
+                            onPressed: () {
+                              setState(() => _showUnlockPill = false);
+                              notifier.toggleScreenLock();
+                            },
+                            style: ElevatedButton.styleFrom(
+                              backgroundColor: const Color(0xCC161616),
+                              foregroundColor: Colors.white,
+                              shape: const StadiumBorder(),
+                              side: const BorderSide(color: Colors.white24),
+                            ),
+                            icon: const Icon(Icons.lock_open, size: 18),
+                            label: const Text('Tap to unlock'),
+                          ),
+                        ),
+                      ),
+
+                    // Next Episode Netflix overlay card near end of TV episode
+                    if (showUpNext && !uiState.screenLocked && !_tvDrawerOpen)
+                      Positioned(
+                        right: AppSpacing.lg,
+                        bottom: uiState.controlsVisible ? 118 : AppSpacing.xl,
+                        child: Material(
+                          color: const Color(0xE6141414),
                           borderRadius: BorderRadius.circular(
                             AppSpacing.radiusMd,
                           ),
-                        ),
-                        child: Text(
-                          'Resumed from ${formatDuration(uiState.resumedFrom!)}',
-                          style: AppTextStyles.body,
-                        ),
-                      ),
-                    ),
-                  ),
-                ExcludeFocus(
-                  excluding: !uiState.controlsVisible,
-                  child: AnimatedOpacity(
-                    opacity: uiState.controlsVisible ? 1 : 0,
-                    duration: const Duration(milliseconds: 200),
-                    child: IgnorePointer(
-                      ignoring: !uiState.controlsVisible,
-                      child: GestureDetector(
-                        behavior: HitTestBehavior.translucent,
-                        onTap: notifier.toggleControls,
-                        child: PlayerControlsOverlay(
-                          uiState: uiState,
-                          tvMode: isTv,
-                          playButtonFocusNode: _playFocusNode,
-                          speedButtonFocusNode: _speedFocusNode,
-                          audioButtonFocusNode: _audioFocusNode,
-                          subtitleButtonFocusNode: _subtitleFocusNode,
-                          fitButtonFocusNode: _fitFocusNode,
-                          pipButtonFocusNode: _pipFocusNode,
-                          onBack: () => unawaited(_leavePlayer()),
-                          onInteractionStart: notifier.beginControlsInteraction,
-                          onInteractionEnd: notifier.endControlsInteraction,
-                          onTogglePlay: () => notifier.togglePlay(),
-                          onSeekBy: (Duration offset) =>
-                              notifier.seekBy(offset),
-                          onSeekTo: (Duration position) =>
-                              notifier.seekTo(position),
-                          onSetRate: (double rate) => notifier.setRate(rate),
-                          onSetAudioTrack: (String id) =>
-                              notifier.setAudioTrack(id),
-                          onSetSubtitleTrack: (String id) =>
-                              notifier.setSubtitleTrack(id),
-                          onSetFit: () =>
-                              notifier.setFit(_nextFit(playback.fit)),
-                          onEnterPip: () => notifier.enterPip(),
-                          onToggleMute: () => notifier.toggleMute(),
-                          onOpenSubtitleStyle: () =>
-                              _showSubtitleStyleSheet(context),
+                          child: InkWell(
+                            borderRadius: BorderRadius.circular(
+                              AppSpacing.radiusMd,
+                            ),
+                            onTap: () => unawaited(_switchEpisode(nextEpisode)),
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: AppSpacing.md,
+                                vertical: AppSpacing.sm,
+                              ),
+                              decoration: BoxDecoration(
+                                borderRadius: BorderRadius.circular(
+                                  AppSpacing.radiusMd,
+                                ),
+                                border: Border.all(color: Colors.white24),
+                              ),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: <Widget>[
+                                  const Icon(
+                                    Icons.skip_next,
+                                    color: AppColors.accent,
+                                  ),
+                                  const SizedBox(width: AppSpacing.xs),
+                                  Text(
+                                    'Next: ${nextEpisode.season != null && nextEpisode.episode != null ? 'S${nextEpisode.season}E${nextEpisode.episode}' : nextEpisode.displayName}',
+                                    style: AppTextStyles.button,
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
                         ),
                       ),
-                    ),
-                  ),
-                ),
-              ],
+
+                    // Standard Controls Overlay
+                    if (!uiState.screenLocked && !_tvDrawerOpen)
+                      ExcludeFocus(
+                        excluding: !uiState.controlsVisible,
+                        child: AnimatedOpacity(
+                          opacity: uiState.controlsVisible ? 1 : 0,
+                          duration: const Duration(milliseconds: 200),
+                          child: IgnorePointer(
+                            ignoring: !uiState.controlsVisible,
+                            child: GestureDetector(
+                              behavior: HitTestBehavior.translucent,
+                              onTap: notifier.toggleControls,
+                              child: PlayerControlsOverlay(
+                                uiState: uiState,
+                                tvMode: isTv,
+                                playButtonFocusNode: _playFocusNode,
+                                speedButtonFocusNode: _speedFocusNode,
+                                audioButtonFocusNode: _audioFocusNode,
+                                subtitleButtonFocusNode: _subtitleFocusNode,
+                                fitButtonFocusNode: _fitFocusNode,
+                                pipButtonFocusNode: _pipFocusNode,
+                                toolsButtonFocusNode: _toolsFocusNode,
+                                onBack: () => unawaited(_leavePlayer()),
+                                onInteractionStart:
+                                    notifier.beginControlsInteraction,
+                                onInteractionEnd:
+                                    notifier.endControlsInteraction,
+                                onTogglePlay: () => notifier.togglePlay(),
+                                onSeekBy: (Duration offset) =>
+                                    notifier.seekBy(offset),
+                                onSeekTo: (Duration position) =>
+                                    notifier.seekTo(position),
+                                onSetRate: (double rate) =>
+                                    notifier.setRate(rate),
+                                onSetAudioTrack: (String id) =>
+                                    notifier.setAudioTrack(id),
+                                onSetSubtitleTrack: (String id) =>
+                                    notifier.setSubtitleTrack(id),
+                                onSetFit: () =>
+                                    notifier.setFit(_nextFit(playback.fit)),
+                                onEnterPip: () => notifier.enterPip(),
+                                onToggleMute: () => notifier.toggleMute(),
+                                onOpenSubtitleStyle: () =>
+                                    _showSubtitleStyleSheet(context),
+                                onOpenTools: () => isTv
+                                    ? setState(() => _tvDrawerOpen = true)
+                                    : _showVlcToolsSheet(context, episodes),
+                                onToggleLock: () => notifier.toggleScreenLock(),
+                                onToggleLoop: () => notifier.toggleLoopOne(),
+                                onToggleRemainingTime: () =>
+                                    notifier.toggleRemainingTime(),
+                                onPrevEpisode: prevEpisode == null
+                                    ? null
+                                    : () => unawaited(
+                                        _switchEpisode(prevEpisode),
+                                      ),
+                                onNextEpisode: nextEpisode == null
+                                    ? null
+                                    : () => unawaited(
+                                        _switchEpisode(nextEpisode),
+                                      ),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+
+                    // Android TV D-Pad Tools Side Drawer
+                    if (isTv && _tvDrawerOpen)
+                      Align(
+                        alignment: Alignment.centerRight,
+                        child: VlcTvToolsDrawer(
+                          episodes: episodes,
+                          onSelectEpisode: (MediaFile ep) =>
+                              unawaited(_switchEpisode(ep)),
+                          onClose: () {
+                            setState(() => _tvDrawerOpen = false);
+                            WidgetsBinding.instance.addPostFrameCallback((_) {
+                              if (mounted) _playFocusNode.requestFocus();
+                            });
+                          },
+                        ),
+                      ),
+                  ],
+                );
+              },
             ),
           ),
         ),
       ),
     );
+  }
+
+  void _showVlcToolsSheet(BuildContext context, List<MediaFile> episodes) {
+    _notifier.beginControlsInteraction();
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (BuildContext context) {
+        return VlcControlCenterSheet(
+          episodes: episodes,
+          onSelectEpisode: (MediaFile ep) => unawaited(_switchEpisode(ep)),
+        );
+      },
+    ).whenComplete(_notifier.endControlsInteraction);
   }
 
   void _showSubtitleStyleSheet(BuildContext context) {
@@ -420,6 +861,12 @@ class PlayerControlsOverlay extends StatelessWidget {
     required this.onEnterPip,
     required this.onOpenSubtitleStyle,
     required this.onToggleMute,
+    this.onOpenTools,
+    this.onToggleLock,
+    this.onToggleLoop,
+    this.onToggleRemainingTime,
+    this.onPrevEpisode,
+    this.onNextEpisode,
     this.onInteractionStart,
     this.onInteractionEnd,
     this.tvMode = false,
@@ -429,6 +876,7 @@ class PlayerControlsOverlay extends StatelessWidget {
     this.subtitleButtonFocusNode,
     this.fitButtonFocusNode,
     this.pipButtonFocusNode,
+    this.toolsButtonFocusNode,
     super.key,
   });
 
@@ -444,6 +892,12 @@ class PlayerControlsOverlay extends StatelessWidget {
   final VoidCallback onEnterPip;
   final VoidCallback onOpenSubtitleStyle;
   final VoidCallback onToggleMute;
+  final VoidCallback? onOpenTools;
+  final VoidCallback? onToggleLock;
+  final VoidCallback? onToggleLoop;
+  final VoidCallback? onToggleRemainingTime;
+  final VoidCallback? onPrevEpisode;
+  final VoidCallback? onNextEpisode;
   final VoidCallback? onInteractionStart;
   final VoidCallback? onInteractionEnd;
   final bool tvMode;
@@ -453,10 +907,9 @@ class PlayerControlsOverlay extends StatelessWidget {
   final FocusNode? subtitleButtonFocusNode;
   final FocusNode? fitButtonFocusNode;
   final FocusNode? pipButtonFocusNode;
+  final FocusNode? toolsButtonFocusNode;
 
-  double _nextRate(double current) {
-    return nextPlaybackRate(current, faster: true);
-  }
+  double _nextRate(double current) => nextPlaybackRate(current, faster: true);
 
   String _nextAudioId(PlaybackState playback) {
     final List<String> ids = <String>[
@@ -470,13 +923,9 @@ class PlayerControlsOverlay extends StatelessWidget {
 
   String _audioLabel(PlaybackState playback) {
     final String? selected = playback.selectedAudioId;
-    if (selected == null || selected == 'auto') {
-      return 'Auto';
-    }
+    if (selected == null || selected == 'auto') return 'Auto';
     for (final TrackInfo track in playback.audioTracks) {
-      if (track.id == selected) {
-        return track.label;
-      }
+      if (track.id == selected) return track.label;
     }
     return 'Auto';
   }
@@ -498,9 +947,7 @@ class PlayerControlsOverlay extends StatelessWidget {
       return 'Off';
     }
     for (final TrackInfo track in playback.subtitleTracks) {
-      if (track.id == selected) {
-        return track.label;
-      }
+      if (track.id == selected) return track.label;
     }
     return 'Off';
   }
@@ -510,7 +957,9 @@ class PlayerControlsOverlay extends StatelessWidget {
     required String label,
     required VoidCallback? onPressed,
     FocusNode? focusNode,
+    bool active = false,
   }) {
+    final Color color = active ? AppColors.accent : AppColors.primaryText;
     if (onPressed == null) {
       return Padding(
         padding: const EdgeInsets.symmetric(
@@ -520,9 +969,9 @@ class PlayerControlsOverlay extends StatelessWidget {
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: <Widget>[
-            Icon(icon, size: 18, color: AppColors.primaryText),
+            Icon(icon, size: 18, color: color),
             const SizedBox(width: AppSpacing.xs),
-            Text(label, style: AppTextStyles.button),
+            Text(label, style: AppTextStyles.button.copyWith(color: color)),
           ],
         ),
       );
@@ -530,10 +979,10 @@ class PlayerControlsOverlay extends StatelessWidget {
     return TextButton.icon(
       focusNode: focusNode,
       onPressed: onPressed,
-      icon: Icon(icon, size: 18, color: AppColors.primaryText),
-      label: Text(label, style: AppTextStyles.button),
+      icon: Icon(icon, size: 18, color: color),
+      label: Text(label, style: AppTextStyles.button.copyWith(color: color)),
       style: TextButton.styleFrom(
-        foregroundColor: AppColors.primaryText,
+        foregroundColor: color,
         padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm),
       ),
     );
@@ -542,10 +991,24 @@ class PlayerControlsOverlay extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final PlaybackState playback = uiState.playback;
-    final String title = uiState.title?.title ?? uiState.file?.fileName ?? '';
+    final String baseTitle =
+        uiState.title?.title ?? uiState.file?.fileName ?? '';
+    final String? epCode =
+        uiState.file?.season != null && uiState.file?.episode != null
+        ? 'S${uiState.file!.season} E${uiState.file!.episode}'
+        : null;
+    final String headerTitle = epCode == null
+        ? baseTitle
+        : '$baseTitle · $epCode';
     final bool hasAudio = playback.audioTracks.isNotEmpty;
     final bool hasSubtitles = playback.subtitleTracks.isNotEmpty;
     final bool ready = uiState.status == PlayerStatus.ready;
+    final Duration remaining = playback.duration - playback.position;
+    final String rightTimeLabel =
+        uiState.showRemainingTime && remaining >= Duration.zero
+        ? '-${formatDuration(remaining)}'
+        : formatDuration(playback.duration);
+
     return LayoutBuilder(
       builder: (BuildContext context, BoxConstraints constraints) {
         final bool compact =
@@ -557,23 +1020,24 @@ class PlayerControlsOverlay extends StatelessWidget {
               begin: Alignment.topCenter,
               end: Alignment.bottomCenter,
               colors: <Color>[
-                Color(0xAA000000),
+                Color(0xBB000000),
                 Color(0x00000000),
                 Color(0x00000000),
-                Color(0xAA000000),
+                Color(0xCC000000),
               ],
-              stops: <double>[0.0, 0.25, 0.65, 1.0],
+              stops: <double>[0.0, 0.28, 0.62, 1.0],
             ),
           ),
           child: SafeArea(
             child: Stack(
               fit: StackFit.expand,
               children: <Widget>[
+                // Top Bar
                 Align(
                   alignment: Alignment.topCenter,
                   child: Padding(
                     padding: const EdgeInsets.only(
-                      top: AppSpacing.md,
+                      top: AppSpacing.sm,
                       left: AppSpacing.sm,
                       right: AppSpacing.sm,
                     ),
@@ -588,13 +1052,74 @@ class PlayerControlsOverlay extends StatelessWidget {
                           ),
                         ),
                         Expanded(
-                          child: Text(
-                            title,
-                            style: AppTextStyles.body,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: <Widget>[
+                              Text(
+                                headerTitle,
+                                style: AppTextStyles.body.copyWith(
+                                  fontWeight: FontWeight.w600,
+                                ),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                              if (uiState.hasSleepTimer ||
+                                  uiState.hasAbLoop ||
+                                  playback.equalizerPreset !=
+                                      EqualizerPreset.flat)
+                                Padding(
+                                  padding: const EdgeInsets.only(top: 2),
+                                  child: Wrap(
+                                    spacing: AppSpacing.sm,
+                                    children: <Widget>[
+                                      if (uiState.hasSleepTimer)
+                                        Text(
+                                          uiState.sleepAtEndOfVideo
+                                              ? 'Sleep: End'
+                                              : 'Sleep: ${formatDuration(uiState.sleepTimerRemaining!)}',
+                                          style: AppTextStyles.caption.copyWith(
+                                            color: AppColors.accent,
+                                          ),
+                                        ),
+                                      if (uiState.hasAbLoop)
+                                        Text(
+                                          'A–B ${formatDuration(uiState.abLoopStart!)}–${formatDuration(uiState.abLoopEnd!)}',
+                                          style: AppTextStyles.caption.copyWith(
+                                            color: AppColors.accent,
+                                          ),
+                                        ),
+                                      if (playback.equalizerPreset !=
+                                          EqualizerPreset.flat)
+                                        Text(
+                                          'EQ: ${playback.equalizerPreset.label}',
+                                          style: AppTextStyles.caption,
+                                        ),
+                                    ],
+                                  ),
+                                ),
+                            ],
                           ),
                         ),
+                        if (!tvMode && onToggleLock != null)
+                          IconButton(
+                            tooltip: 'Lock screen',
+                            onPressed: onToggleLock,
+                            icon: const Icon(
+                              Icons.lock_outline,
+                              color: AppColors.primaryText,
+                            ),
+                          ),
+                        if (onOpenTools != null)
+                          IconButton(
+                            focusNode: tvMode ? toolsButtonFocusNode : null,
+                            tooltip: 'Player tools',
+                            onPressed: onOpenTools,
+                            icon: const Icon(
+                              Icons.tune,
+                              color: AppColors.primaryText,
+                            ),
+                          ),
                         IconButton(
                           tooltip: 'Stop playback',
                           onPressed: onBack,
@@ -607,17 +1132,30 @@ class PlayerControlsOverlay extends StatelessWidget {
                     ),
                   ),
                 ),
+
+                // Center Transport Controls
                 if (ready)
                   Center(
                     child: Row(
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: <Widget>[
+                        if (onPrevEpisode != null) ...<Widget>[
+                          IconButton(
+                            tooltip: 'Previous episode',
+                            iconSize: compact ? 24 : 32,
+                            onPressed: onPrevEpisode,
+                            icon: const Icon(
+                              Icons.skip_previous,
+                              color: AppColors.primaryText,
+                            ),
+                          ),
+                          const SizedBox(width: AppSpacing.md),
+                        ],
                         IconButton(
                           tooltip: 'Back 10 seconds',
                           iconSize: compact ? 28 : 40,
-                          onPressed: ready
-                              ? () => onSeekBy(const Duration(seconds: -10))
-                              : null,
+                          onPressed: () =>
+                              onSeekBy(const Duration(seconds: -10)),
                           icon: const Icon(
                             Icons.replay_10,
                             color: AppColors.primaryText,
@@ -625,9 +1163,13 @@ class PlayerControlsOverlay extends StatelessWidget {
                         ),
                         const SizedBox(width: AppSpacing.xl),
                         Container(
-                          decoration: const BoxDecoration(
-                            color: Color(0x88000000),
+                          decoration: BoxDecoration(
+                            color: const Color(0x99000000),
                             shape: BoxShape.circle,
+                            border: Border.all(
+                              color: Colors.white24,
+                              width: 1.2,
+                            ),
                           ),
                           child: CallbackShortcuts(
                             bindings: tvMode
@@ -654,7 +1196,7 @@ class PlayerControlsOverlay extends StatelessWidget {
                                 height: compact ? 64 : 80,
                               ),
                               focusNode: playButtonFocusNode,
-                              onPressed: ready ? onTogglePlay : null,
+                              onPressed: onTogglePlay,
                               icon: Icon(
                                 playback.completed
                                     ? Icons.replay
@@ -670,17 +1212,30 @@ class PlayerControlsOverlay extends StatelessWidget {
                         IconButton(
                           tooltip: 'Forward 10 seconds',
                           iconSize: compact ? 28 : 40,
-                          onPressed: ready
-                              ? () => onSeekBy(const Duration(seconds: 10))
-                              : null,
+                          onPressed: () =>
+                              onSeekBy(const Duration(seconds: 10)),
                           icon: const Icon(
                             Icons.forward_10,
                             color: AppColors.primaryText,
                           ),
                         ),
+                        if (onNextEpisode != null) ...<Widget>[
+                          const SizedBox(width: AppSpacing.md),
+                          IconButton(
+                            tooltip: 'Next episode',
+                            iconSize: compact ? 24 : 32,
+                            onPressed: onNextEpisode,
+                            icon: const Icon(
+                              Icons.skip_next,
+                              color: AppColors.primaryText,
+                            ),
+                          ),
+                        ],
                       ],
                     ),
                   ),
+
+                // Bottom Bar: Seekbar + Time + Quick Pills
                 if (ready)
                   Align(
                     alignment: Alignment.bottomCenter,
@@ -698,6 +1253,9 @@ class PlayerControlsOverlay extends StatelessWidget {
                             position: playback.position,
                             duration: playback.duration,
                             buffered: playback.buffered,
+                            abStart: uiState.abLoopStart,
+                            abEnd: uiState.abLoopEnd,
+                            bookmarks: uiState.bookmarks,
                             onSeek: onSeekTo,
                             enabled: ready,
                             onInteractionStart: onInteractionStart,
@@ -710,9 +1268,12 @@ class PlayerControlsOverlay extends StatelessWidget {
                                 style: AppTextStyles.caption,
                               ),
                               const Text(' / ', style: AppTextStyles.caption),
-                              Text(
-                                formatDuration(playback.duration),
-                                style: AppTextStyles.caption,
+                              GestureDetector(
+                                onTap: onToggleRemainingTime,
+                                child: Text(
+                                  rightTimeLabel,
+                                  style: AppTextStyles.caption,
+                                ),
                               ),
                               const Spacer(),
                               if (playback.buffering)
@@ -973,11 +1534,20 @@ class PlayerControlsOverlay extends StatelessWidget {
                                     onPressed: onOpenSubtitleStyle,
                                   ),
                                 _menuButton(
-                                  icon: Icons.fit_screen,
+                                  icon: Icons.aspect_ratio,
                                   label: playback.fit.label,
                                   onPressed: onSetFit,
                                   focusNode: fitButtonFocusNode,
                                 ),
+                                if (onToggleLoop != null)
+                                  _menuButton(
+                                    icon: playback.loopOne
+                                        ? Icons.repeat_one
+                                        : Icons.repeat,
+                                    label: 'Loop',
+                                    active: playback.loopOne,
+                                    onPressed: onToggleLoop,
+                                  ),
                                 if (!tvMode)
                                   _menuButton(
                                     icon: playback.volume <= 0
@@ -985,6 +1555,7 @@ class PlayerControlsOverlay extends StatelessWidget {
                                         : Icons.volume_up,
                                     label:
                                         '${(playback.volume * 100).round()}%',
+                                    active: playback.volume > 1.0,
                                     onPressed: onToggleMute,
                                   ),
                                 if (uiState.pipAvailable)
@@ -1016,6 +1587,9 @@ class _SeekBar extends StatefulWidget {
     required this.duration,
     required this.buffered,
     required this.onSeek,
+    this.abStart,
+    this.abEnd,
+    this.bookmarks = const <Duration>[],
     this.enabled = true,
     this.onInteractionStart,
     this.onInteractionEnd,
@@ -1025,6 +1599,9 @@ class _SeekBar extends StatefulWidget {
   final Duration position;
   final Duration duration;
   final Duration buffered;
+  final Duration? abStart;
+  final Duration? abEnd;
+  final List<Duration> bookmarks;
   final void Function(Duration position) onSeek;
   final bool enabled;
   final VoidCallback? onInteractionStart;
@@ -1046,33 +1623,111 @@ class _SeekBarState extends State<_SeekBar> {
     final double buffered = duration <= 0
         ? 0
         : (widget.buffered.inMilliseconds / duration).clamp(0.0, 1.0);
+    final double? previewVal = _preview;
+
     return SizedBox(
       height: 40,
-      child: SliderTheme(
-        data: SliderTheme.of(context).copyWith(
-          trackHeight: 4,
-          thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 7),
-          overlayShape: const RoundSliderOverlayShape(overlayRadius: 16),
-        ),
-        child: Slider(
-          value: _preview ?? played,
-          secondaryTrackValue: buffered,
-          activeColor: AppColors.accent,
-          inactiveColor: AppColors.progressTrack,
-          secondaryActiveColor: const Color(0xFF888888),
-          semanticFormatterCallback: (double value) => formatDuration(
-            Duration(milliseconds: (value * duration).round()),
+      child: Stack(
+        alignment: Alignment.center,
+        clipBehavior: Clip.none,
+        children: <Widget>[
+          if (duration > 0 &&
+              (widget.bookmarks.isNotEmpty || widget.abStart != null))
+            IgnorePointer(
+              child: LayoutBuilder(
+                builder: (BuildContext context, BoxConstraints box) {
+                  final double trackWidth = box.maxWidth;
+                  return Stack(
+                    children: <Widget>[
+                      if (widget.abStart != null && widget.abEnd != null)
+                        Positioned(
+                          left:
+                              ((widget.abStart!.inMilliseconds / duration)
+                                  .clamp(0.0, 1.0)) *
+                              trackWidth,
+                          width:
+                              (((widget.abEnd!.inMilliseconds -
+                                          widget.abStart!.inMilliseconds) /
+                                      duration)
+                                  .clamp(0.0, 1.0)) *
+                              trackWidth,
+                          top: 17,
+                          height: 6,
+                          child: DecoratedBox(
+                            decoration: BoxDecoration(
+                              color: Colors.amber.withValues(alpha: 0.7),
+                              borderRadius: BorderRadius.circular(3),
+                            ),
+                          ),
+                        ),
+                      for (final Duration mark in widget.bookmarks)
+                        Positioned(
+                          left:
+                              ((mark.inMilliseconds / duration).clamp(
+                                0.0,
+                                1.0,
+                              )) *
+                              (trackWidth - 4),
+                          top: 15,
+                          width: 4,
+                          height: 10,
+                          child: const ColoredBox(color: Colors.white),
+                        ),
+                    ],
+                  );
+                },
+              ),
+            ),
+          SliderTheme(
+            data: SliderTheme.of(context).copyWith(
+              trackHeight: 4,
+              thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 7),
+              overlayShape: const RoundSliderOverlayShape(overlayRadius: 16),
+            ),
+            child: Slider(
+              value: previewVal ?? played,
+              secondaryTrackValue: buffered,
+              activeColor: AppColors.accent,
+              inactiveColor: AppColors.progressTrack,
+              secondaryActiveColor: const Color(0xFF888888),
+              semanticFormatterCallback: (double value) => formatDuration(
+                Duration(milliseconds: (value * duration).round()),
+              ),
+              onChangeStart: (_) => widget.onInteractionStart?.call(),
+              onChanged: widget.enabled && duration > 0
+                  ? (double value) => setState(() => _preview = value)
+                  : null,
+              onChangeEnd: (double value) {
+                widget.onSeek(
+                  Duration(milliseconds: (value * duration).round()),
+                );
+                setState(() => _preview = null);
+                widget.onInteractionEnd?.call();
+              },
+            ),
           ),
-          onChangeStart: (_) => widget.onInteractionStart?.call(),
-          onChanged: widget.enabled && duration > 0
-              ? (double value) => setState(() => _preview = value)
-              : null,
-          onChangeEnd: (double value) {
-            widget.onSeek(Duration(milliseconds: (value * duration).round()));
-            setState(() => _preview = null);
-            widget.onInteractionEnd?.call();
-          },
-        ),
+          if (previewVal != null && duration > 0)
+            Positioned(
+              top: -22,
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                decoration: BoxDecoration(
+                  color: const Color(0xDD141414),
+                  borderRadius: BorderRadius.circular(4),
+                  border: Border.all(color: Colors.white24),
+                ),
+                child: Text(
+                  formatDuration(
+                    Duration(milliseconds: (previewVal * duration).round()),
+                  ),
+                  style: AppTextStyles.caption.copyWith(
+                    color: AppColors.primaryText,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
+            ),
+        ],
       ),
     );
   }

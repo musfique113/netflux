@@ -41,6 +41,16 @@ abstract class PlayerService {
 
   Future<void> setFit(VideoFit fit);
 
+  Future<void> setAudioDelay(int delayMs);
+
+  Future<void> setSubtitleDelay(int delayMs);
+
+  Future<void> setLoopOne(bool loop);
+
+  Future<void> setEqualizerPreset(EqualizerPreset preset);
+
+  Future<void> loadExternalSubtitle(String path);
+
   Future<void> stop();
 
   Future<void> dispose();
