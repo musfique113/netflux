@@ -55,13 +55,25 @@ class HeroBanner extends ConsumerWidget {
                 errorWidget: (_, _, _) => Container(color: _fallbackColor),
               )
             else
-              Center(
-                child: Text(
-                  title.title.isEmpty ? '?' : title.title[0],
-                  style: const TextStyle(
-                    fontSize: 180,
-                    fontWeight: FontWeight.w900,
-                    color: Color(0x22FFFFFF),
+              DecoratedBox(
+                decoration: BoxDecoration(
+                  gradient: RadialGradient(
+                    center: const Alignment(0.25, -0.3),
+                    radius: 1.15,
+                    colors: <Color>[
+                      _fallbackColor.withValues(alpha: 0.55),
+                      AppColors.surface,
+                      AppColors.background,
+                    ],
+                  ),
+                ),
+                child: Center(
+                  child: Icon(
+                    title.mediaType == MediaType.tv
+                        ? Icons.live_tv_outlined
+                        : Icons.movie_creation_outlined,
+                    size: 96,
+                    color: Colors.white.withValues(alpha: 0.12),
                   ),
                 ),
               ),

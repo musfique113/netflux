@@ -109,69 +109,10 @@ class PhoneShell extends ConsumerWidget {
             ? Scaffold(
                 body: Row(
                   children: <Widget>[
-                    NavigationRail(
+                    _MinimalSideRail(
                       selectedIndex: index,
-                      onDestinationSelected: (int value) =>
+                      onSelected: (int value) =>
                           ref.read(shellNavProvider.notifier).goTo(value),
-                      backgroundColor: AppColors.surface,
-                      selectedIconTheme: const IconThemeData(
-                        color: AppColors.primaryText,
-                      ),
-                      unselectedIconTheme: const IconThemeData(
-                        color: AppColors.mutedText,
-                      ),
-                      selectedLabelTextStyle: const TextStyle(
-                        color: AppColors.primaryText,
-                        fontSize: 11,
-                        fontWeight: FontWeight.w600,
-                      ),
-                      unselectedLabelTextStyle: const TextStyle(
-                        color: AppColors.mutedText,
-                        fontSize: 11,
-                      ),
-                      labelType: NavigationRailLabelType.all,
-                      leading: Padding(
-                        padding: const EdgeInsets.only(top: 16, bottom: 8),
-                        child: Container(
-                          width: 40,
-                          height: 40,
-                          decoration: BoxDecoration(
-                            color: AppColors.accent,
-                            borderRadius: BorderRadius.circular(8),
-                          ),
-                          alignment: Alignment.center,
-                          child: const Text(
-                            'N',
-                            style: TextStyle(
-                              color: AppColors.primaryText,
-                              fontSize: 24,
-                              fontWeight: FontWeight.w900,
-                            ),
-                          ),
-                        ),
-                      ),
-                      destinations: const <NavigationRailDestination>[
-                        NavigationRailDestination(
-                          icon: Icon(Icons.home),
-                          label: Text('Home'),
-                        ),
-                        NavigationRailDestination(
-                          icon: Icon(Icons.search),
-                          label: Text('Search'),
-                        ),
-                        NavigationRailDestination(
-                          icon: Icon(Icons.download),
-                          label: Text('Downloads'),
-                        ),
-                        NavigationRailDestination(
-                          icon: Icon(Icons.bookmark),
-                          label: Text('My List'),
-                        ),
-                        NavigationRailDestination(
-                          icon: Icon(Icons.person),
-                          label: Text('Profile'),
-                        ),
-                      ],
                     ),
                     Expanded(child: body),
                   ],
@@ -217,6 +158,177 @@ class PhoneShell extends ConsumerWidget {
           child: scaffold,
         );
       },
+    );
+  }
+}
+
+class _MinimalSideRail extends StatelessWidget {
+  const _MinimalSideRail({
+    required this.selectedIndex,
+    required this.onSelected,
+  });
+
+  final int selectedIndex;
+  final void Function(int index) onSelected;
+
+  static const List<({IconData icon, String label})> _items =
+      <({IconData icon, String label})>[
+        (icon: Icons.home, label: 'Home'),
+        (icon: Icons.search, label: 'Search'),
+        (icon: Icons.download, label: 'Downloads'),
+        (icon: Icons.bookmark, label: 'My List'),
+        (icon: Icons.person, label: 'Profile'),
+      ];
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: 68,
+      decoration: BoxDecoration(
+        color: const Color(0xFF0A0A0D),
+        border: Border(
+          right: BorderSide(
+            color: Colors.white.withValues(alpha: 0.06),
+            width: 1,
+          ),
+        ),
+      ),
+      child: SafeArea(
+        right: false,
+        child: LayoutBuilder(
+          builder: (BuildContext context, BoxConstraints box) {
+            final bool showLabels = box.maxHeight >= 500;
+            return SingleChildScrollView(
+              padding: const EdgeInsets.symmetric(vertical: 12),
+              child: ConstrainedBox(
+                constraints: BoxConstraints(
+                  minHeight: (box.maxHeight - 24).clamp(0.0, double.infinity),
+                ),
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: <Widget>[
+                    Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: <Widget>[
+                        const SizedBox(height: 4),
+                        const Text(
+                          'N',
+                          style: TextStyle(
+                            color: AppColors.accent,
+                            fontSize: 26,
+                            fontWeight: FontWeight.w900,
+                            letterSpacing: -0.5,
+                          ),
+                        ),
+                        SizedBox(height: showLabels ? 24 : 12),
+                        for (int i = 0; i < _items.length; i++)
+                          _MinimalRailItem(
+                            icon: _items[i].icon,
+                            label: _items[i].label,
+                            selected: selectedIndex == i,
+                            showLabel: showLabels,
+                            onTap: () => onSelected(i),
+                          ),
+                      ],
+                    ),
+                    const SizedBox(height: 4),
+                  ],
+                ),
+              ),
+            );
+          },
+        ),
+      ),
+    );
+  }
+}
+
+class _MinimalRailItem extends StatelessWidget {
+  const _MinimalRailItem({
+    required this.icon,
+    required this.label,
+    required this.selected,
+    required this.showLabel,
+    required this.onTap,
+  });
+
+  final IconData icon;
+  final String label;
+  final bool selected;
+  final bool showLabel;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Tooltip(
+      message: label,
+      child: Padding(
+        padding: EdgeInsets.symmetric(
+          vertical: showLabel ? 4 : 3,
+          horizontal: 8,
+        ),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(12),
+          onTap: onTap,
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 160),
+            width: double.infinity,
+            padding: EdgeInsets.symmetric(vertical: showLabel ? 8 : 9),
+            decoration: BoxDecoration(
+              color: selected
+                  ? Colors.white.withValues(alpha: 0.09)
+                  : Colors.transparent,
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: Stack(
+              alignment: Alignment.center,
+              children: <Widget>[
+                if (selected)
+                  Positioned(
+                    left: 0,
+                    child: Container(
+                      width: 3,
+                      height: 18,
+                      decoration: BoxDecoration(
+                        color: AppColors.accent,
+                        borderRadius: BorderRadius.circular(2),
+                      ),
+                    ),
+                  ),
+                Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: <Widget>[
+                    Icon(
+                      icon,
+                      size: 21,
+                      color: selected
+                          ? AppColors.primaryText
+                          : AppColors.mutedText,
+                    ),
+                    if (showLabel) ...<Widget>[
+                      const SizedBox(height: 3),
+                      Text(
+                        label,
+                        style: TextStyle(
+                          color: selected
+                              ? AppColors.primaryText
+                              : AppColors.mutedText,
+                          fontSize: 10,
+                          fontWeight: selected
+                              ? FontWeight.w600
+                              : FontWeight.w400,
+                        ),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ],
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
     );
   }
 }

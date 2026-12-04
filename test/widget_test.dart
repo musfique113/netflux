@@ -93,4 +93,37 @@ void main() {
     expect(find.text('No downloads yet'), findsOneWidget);
     expect(find.byType(NetfluxSplashScreen), findsNothing);
   });
+
+  testWidgets(
+    'Minimal left side rail renders cleanly in compact landscape without overflow',
+    (WidgetTester tester) async {
+      tester.view.physicalSize = const Size(844, 390);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      await tester.pumpWidget(pumpApp());
+      await tester.pumpAndSettle();
+
+      expect(tester.takeException(), isNull);
+      expect(find.byIcon(Icons.home), findsOneWidget);
+      expect(find.byIcon(Icons.person), findsOneWidget);
+    },
+  );
+
+  testWidgets('Minimal left side rail renders cleanly in compact landscape without overflow', (
+    WidgetTester tester,
+  ) async {
+    tester.view.physicalSize = const Size(844, 390);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    await tester.pumpWidget(pumpApp());
+    await tester.pumpAndSettle();
+
+    expect(tester.takeException(), isNull);
+    expect(find.byIcon(Icons.home), findsOneWidget);
+    expect(find.byIcon(Icons.person), findsOneWidget);
+  });
 }
