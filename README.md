@@ -26,7 +26,8 @@ arrive in later milestones.
   phone with `--dart-define FORCE_TV_UI=true` (a preview aid, not a
   feature). M4 tests: TV detection with a fake method channel, D-pad
   focus traversal through the shell and rows, and TV player key handling.
-- M5 — Sync: Firebase Auth + Firestore
+- M5 — Sync: Firebase Auth + Firestore (done — code-complete, config-gated:
+  see "Enable sync" below)
 - M6 — Desktop and iOS polish
 
 ## Tech stack
@@ -122,11 +123,46 @@ TMDB, and file import auto-matches filenames to TMDB titles. TMDB
 requests are cached in memory for 10 minutes and kept modest to stay
 under the 40 requests / 10 seconds limit.
 
-## Firebase (M5)
+## Enable sync (M5)
 
-Sync uses Firebase Auth + Firestore. Configuration files
-(`google-services.json`, `GoogleService-Info.plist`) are added in M5 and
-are never committed.
+Sync is off by default and the app runs exactly as before (local-only
+Drift) until you enable it. No Firebase project exists yet and no
+`google-services.json` is in the repo. To turn sync on:
+
+1. Create a Firebase project at console.firebase.google.com (any name).
+2. In the project, enable Authentication → Sign-in method → Google,
+   and create a Firestore database in Native mode (production mode is
+   fine; add rules that only let a signed-in user read/write their own
+   `users/{uid}` documents).
+3. Register the Android app in the project with package name
+   `com.rafixox.netflux`, download `google-services.json`, and place it
+   in `android/app/` (never commit it — it is git-ignored).
+4. In `android/settings.gradle.kts`, add the Google services plugin to
+   the plugins block:
+   `id("com.google.gms.google-services") version "4.4.2" apply false`
+   and in `android/app/build.gradle.kts` add
+   `id("com.google.gms.google-services")` to the plugins block.
+5. Rebuild with sync enabled, passing the Firebase web-app options from
+   the project settings as dart-defines:
+
+```sh
+flutter build apk --release \
+  --dart-define TMDB_API_KEY=<your key> \
+  --dart-define NETFLUX_SYNC_ENABLED=true \
+  --dart-define FIREBASE_API_KEY=<web api key> \
+  --dart-define FIREBASE_APP_ID=<web app id> \
+  --dart-define FIREBASE_MESSAGING_SENDER_ID=<sender id> \
+  --dart-define FIREBASE_PROJECT_ID=<project id>
+```
+
+Then sign in from Downloads → the person icon → Account. Sync pushes
+local progress, watchlist, and playback preferences to Firestore under
+`users/{uid}/sync/` and pulls remote changes on sign-in and on app
+start; conflicts resolve last-write-wins on `updatedAt` per item.
+Changes made offline are queued in a local `pending_sync_ops` table
+and uploaded when the network returns, so no local write is lost.
+Without the dart-defines in step 5 the account screen shows
+"Sync is off" and the app stays local-only.
 
 ## Build
 
