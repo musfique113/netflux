@@ -1,9 +1,11 @@
 import 'dart:async';
 
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:media_kit_video/media_kit_video.dart';
 
+import '../../../../core/device/tv_detection.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/theme/app_text_styles.dart';
@@ -13,6 +15,7 @@ import '../../../library/domain/entities/media_title.dart';
 import '../../domain/entities/playback_state.dart';
 import '../../domain/entities/track_info.dart';
 import '../providers/player_providers.dart';
+import '../widgets/tv_player_keys.dart';
 
 BoxFit _boxFitFor(VideoFit fit) {
   switch (fit) {
@@ -47,6 +50,15 @@ class PlayerPage extends ConsumerStatefulWidget {
 }
 
 class _PlayerPageState extends ConsumerState<PlayerPage> {
+  final FocusNode _rootFocusNode = FocusNode();
+  final FocusNode _playFocusNode = FocusNode();
+  final FocusNode _speedFocusNode = FocusNode();
+  final FocusNode _audioFocusNode = FocusNode();
+  final FocusNode _subtitleFocusNode = FocusNode();
+  final FocusNode _fitFocusNode = FocusNode();
+  final FocusNode _pipFocusNode = FocusNode();
+  bool _playFocusedOnce = false;
+
   @override
   void initState() {
     super.initState();
@@ -61,7 +73,57 @@ class _PlayerPageState extends ConsumerState<PlayerPage> {
   @override
   void dispose() {
     unawaited(ref.read(playerControllerProvider.notifier).close());
+    _rootFocusNode.dispose();
+    _playFocusNode.dispose();
+    _speedFocusNode.dispose();
+    _audioFocusNode.dispose();
+    _subtitleFocusNode.dispose();
+    _fitFocusNode.dispose();
+    _pipFocusNode.dispose();
     super.dispose();
+  }
+
+  bool _isFocusInMenu() {
+    final FocusNode? primary = FocusManager.instance.primaryFocus;
+    if (primary == null) {
+      return false;
+    }
+    return primary == _speedFocusNode ||
+        primary == _audioFocusNode ||
+        primary == _subtitleFocusNode ||
+        primary == _fitFocusNode ||
+        primary == _pipFocusNode;
+  }
+
+  void _handleTvAction(TvPlayerKeyAction action, bool isTv) {
+    if (!isTv) {
+      return;
+    }
+    final PlayerNotifier notifier =
+        ref.read(playerControllerProvider.notifier);
+    final bool inMenu = _isFocusInMenu();
+    switch (action) {
+      case TvPlayerKeyAction.seekBack:
+        if (!inMenu) {
+          unawaited(notifier.seekBy(const Duration(seconds: -10)));
+        }
+      case TvPlayerKeyAction.seekForward:
+        if (!inMenu) {
+          unawaited(notifier.seekBy(const Duration(seconds: 10)));
+        }
+      case TvPlayerKeyAction.togglePlay:
+        if (!inMenu) {
+          unawaited(notifier.togglePlay());
+        }
+      case TvPlayerKeyAction.showControls:
+        if (inMenu) {
+          _rootFocusNode.requestFocus();
+        } else {
+          notifier.showControls();
+        }
+      case TvPlayerKeyAction.none:
+        break;
+    }
   }
 
   @override
@@ -73,12 +135,46 @@ class _PlayerPageState extends ConsumerState<PlayerPage> {
     final VideoController controller =
         ref.watch(playerServiceProvider).videoController;
     final SubtitleStyle style = playback.subtitleStyle;
+    final bool isTv = ref.watch(tvModeProvider).value ?? false;
+    ref.listen<bool>(
+      playerControllerProvider.select(
+        (PlayerUiState s) => s.controlsVisible,
+      ),
+      (bool? previous, bool next) {
+        if (!mounted || !isTv) {
+          return;
+        }
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (!mounted) {
+            return;
+          }
+          if (next) {
+            _playFocusNode.requestFocus();
+          } else {
+            _rootFocusNode.requestFocus();
+          }
+        });
+      },
+    );
+    if (isTv && uiState.controlsVisible && !_playFocusedOnce) {
+      _playFocusedOnce = true;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) {
+          _playFocusNode.requestFocus();
+        }
+      });
+    }
     return Scaffold(
       backgroundColor: Colors.black,
       body: SafeArea(
         top: false,
         bottom: false,
-        child: Stack(
+        child: TvPlayerKeyHandler(
+          focusNode: _rootFocusNode,
+          autofocus: isTv,
+          onAction: (TvPlayerKeyAction action) =>
+              _handleTvAction(action, isTv),
+          child: Stack(
           fit: StackFit.expand,
           children: <Widget>[
             GestureDetector(
@@ -174,13 +270,22 @@ class _PlayerPageState extends ConsumerState<PlayerPage> {
                   ),
                 ),
               ),
-            AnimatedOpacity(
+            ExcludeFocus(
+              excluding: !uiState.controlsVisible,
+              child: AnimatedOpacity(
               opacity: uiState.controlsVisible ? 1 : 0,
               duration: const Duration(milliseconds: 200),
               child: IgnorePointer(
                 ignoring: !uiState.controlsVisible,
                 child: PlayerControlsOverlay(
                   uiState: uiState,
+                  tvMode: isTv,
+                  playButtonFocusNode: _playFocusNode,
+                  speedButtonFocusNode: _speedFocusNode,
+                  audioButtonFocusNode: _audioFocusNode,
+                  subtitleButtonFocusNode: _subtitleFocusNode,
+                  fitButtonFocusNode: _fitFocusNode,
+                  pipButtonFocusNode: _pipFocusNode,
                   onBack: () => Navigator.of(context).pop(),
                   onTogglePlay: () => notifier.togglePlay(),
                   onSeekBy: (Duration offset) => notifier.seekBy(offset),
@@ -198,7 +303,9 @@ class _PlayerPageState extends ConsumerState<PlayerPage> {
                 ),
               ),
             ),
+            ),
           ],
+        ),
         ),
       ),
     );
@@ -233,6 +340,13 @@ class PlayerControlsOverlay extends StatelessWidget {
     required this.onSetFit,
     required this.onEnterPip,
     required this.onOpenSubtitleStyle,
+    this.tvMode = false,
+    this.playButtonFocusNode,
+    this.speedButtonFocusNode,
+    this.audioButtonFocusNode,
+    this.subtitleButtonFocusNode,
+    this.fitButtonFocusNode,
+    this.pipButtonFocusNode,
     super.key,
   });
 
@@ -247,13 +361,73 @@ class PlayerControlsOverlay extends StatelessWidget {
   final VoidCallback onSetFit;
   final VoidCallback onEnterPip;
   final VoidCallback onOpenSubtitleStyle;
+  final bool tvMode;
+  final FocusNode? playButtonFocusNode;
+  final FocusNode? speedButtonFocusNode;
+  final FocusNode? audioButtonFocusNode;
+  final FocusNode? subtitleButtonFocusNode;
+  final FocusNode? fitButtonFocusNode;
+  final FocusNode? pipButtonFocusNode;
 
   static const List<double> _rates = <double>[0.5, 0.75, 1.0, 1.25, 1.5, 2.0];
+
+  double _nextRate(double current) {
+    final int index = _rates.indexOf(current);
+    return _rates[(index + 1) % _rates.length];
+  }
+
+  String _nextAudioId(PlaybackState playback) {
+    final List<String> ids = <String>[
+      'auto',
+      ...playback.audioTracks.map((TrackInfo track) => track.id),
+    ];
+    final String current = playback.selectedAudioId ?? 'auto';
+    final int index = ids.indexOf(current);
+    return ids[(index + 1) % ids.length];
+  }
+
+  String _audioLabel(PlaybackState playback) {
+    final String? selected = playback.selectedAudioId;
+    if (selected == null || selected == 'auto') {
+      return 'Auto';
+    }
+    for (final TrackInfo track in playback.audioTracks) {
+      if (track.id == selected) {
+        return track.label;
+      }
+    }
+    return 'Auto';
+  }
+
+  String _nextSubtitleId(PlaybackState playback) {
+    final List<String> ids = <String>[
+      'off',
+      ...playback.subtitleTracks.map((TrackInfo track) => track.id),
+    ];
+    final String selected = playback.selectedSubtitleId ?? 'off';
+    final String current = selected == 'no' ? 'off' : selected;
+    final int index = ids.indexOf(current);
+    return ids[(index + 1) % ids.length];
+  }
+
+  String _subtitleLabel(PlaybackState playback) {
+    final String? selected = playback.selectedSubtitleId;
+    if (selected == null || selected == 'no' || selected == 'off') {
+      return 'Off';
+    }
+    for (final TrackInfo track in playback.subtitleTracks) {
+      if (track.id == selected) {
+        return track.label;
+      }
+    }
+    return 'Off';
+  }
 
   Widget _menuButton({
     required IconData icon,
     required String label,
     required VoidCallback? onPressed,
+    FocusNode? focusNode,
   }) {
     if (onPressed == null) {
       return Padding(
@@ -272,6 +446,7 @@ class PlayerControlsOverlay extends StatelessWidget {
       );
     }
     return TextButton.icon(
+      focusNode: focusNode,
       onPressed: onPressed,
       icon: Icon(icon, size: 18, color: AppColors.primaryText),
       label: Text(label, style: AppTextStyles.button),
@@ -350,12 +525,21 @@ class PlayerControlsOverlay extends StatelessWidget {
                   color: Color(0x88000000),
                   shape: BoxShape.circle,
                 ),
-                child: IconButton(
-                  onPressed: onTogglePlay,
-                  icon: Icon(
-                    playback.playing ? Icons.pause : Icons.play_arrow,
-                    color: AppColors.primaryText,
-                    size: 56,
+                child: CallbackShortcuts(
+                  bindings: <ShortcutActivator, VoidCallback>{
+                    const SingleActivator(LogicalKeyboardKey.arrowLeft):
+                        () => onSeekBy(const Duration(seconds: -10)),
+                    const SingleActivator(LogicalKeyboardKey.arrowRight):
+                        () => onSeekBy(const Duration(seconds: 10)),
+                  },
+                  child: IconButton(
+                    focusNode: playButtonFocusNode,
+                    onPressed: onTogglePlay,
+                    icon: Icon(
+                      playback.playing ? Icons.pause : Icons.play_arrow,
+                      color: AppColors.primaryText,
+                      size: 56,
+                    ),
                   ),
                 ),
               ),
@@ -415,7 +599,16 @@ class PlayerControlsOverlay extends StatelessWidget {
                   scrollDirection: Axis.horizontal,
                   child: Row(
                     children: <Widget>[
-                      PopupMenuButton<double>(
+                      if (tvMode)
+                        _menuButton(
+                          icon: Icons.speed,
+                          label: '${playback.rate}x',
+                          onPressed: () =>
+                              onSetRate(_nextRate(playback.rate)),
+                          focusNode: speedButtonFocusNode,
+                        ),
+                      if (!tvMode)
+                        PopupMenuButton<double>(
                         color: AppColors.surface,
                         tooltip: 'Playback speed',
                         initialValue: playback.rate,
@@ -452,7 +645,19 @@ class PlayerControlsOverlay extends StatelessWidget {
                               .toList();
                         },
                       ),
-                      PopupMenuButton<String>(
+                      if (tvMode)
+                        _menuButton(
+                          icon: Icons.audiotrack,
+                          label: _audioLabel(playback),
+                          onPressed: playback.audioTracks.isEmpty
+                              ? null
+                              : () => onSetAudioTrack(
+                                    _nextAudioId(playback),
+                                  ),
+                          focusNode: audioButtonFocusNode,
+                        ),
+                      if (!tvMode)
+                        PopupMenuButton<String>(
                         color: AppColors.surface,
                         tooltip: 'Audio track',
                         enabled: hasAudio,
@@ -514,7 +719,19 @@ class PlayerControlsOverlay extends StatelessWidget {
                           ];
                         },
                       ),
-                      PopupMenuButton<String>(
+                      if (tvMode)
+                        _menuButton(
+                          icon: Icons.subtitles,
+                          label: _subtitleLabel(playback),
+                          onPressed: playback.subtitleTracks.isEmpty
+                              ? null
+                              : () => onSetSubtitleTrack(
+                                    _nextSubtitleId(playback),
+                                  ),
+                          focusNode: subtitleButtonFocusNode,
+                        ),
+                      if (!tvMode)
+                        PopupMenuButton<String>(
                         color: AppColors.surface,
                         tooltip: 'Subtitles',
                         enabled: hasSubtitles,
@@ -577,21 +794,24 @@ class PlayerControlsOverlay extends StatelessWidget {
                           ];
                         },
                       ),
-                      _menuButton(
-                        icon: Icons.text_fields,
-                        label: 'Style',
-                        onPressed: onOpenSubtitleStyle,
-                      ),
+                      if (!tvMode)
+                        _menuButton(
+                          icon: Icons.text_fields,
+                          label: 'Style',
+                          onPressed: onOpenSubtitleStyle,
+                        ),
                       _menuButton(
                         icon: Icons.fit_screen,
                         label: playback.fit.label,
                         onPressed: onSetFit,
+                        focusNode: fitButtonFocusNode,
                       ),
                       if (uiState.pipAvailable)
                         _menuButton(
                           icon: Icons.picture_in_picture_alt,
                           label: 'PiP',
                           onPressed: onEnterPip,
+                          focusNode: pipButtonFocusNode,
                         ),
                     ],
                   ),
