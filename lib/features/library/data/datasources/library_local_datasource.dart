@@ -70,6 +70,23 @@ class PlaybackProgressRows extends Table {
   Set<Column> get primaryKey => <Column>{mediaFileId};
 }
 
+@DataClassName('DbWatchlistEntry')
+class WatchlistRows extends Table {
+  IntColumn get tmdbId => integer()();
+
+  TextColumn get mediaType => text()();
+
+  TextColumn get title => text()();
+
+  TextColumn get posterUrl => text().nullable()();
+
+  DateTimeColumn get addedAt =>
+      dateTime().withDefault(currentDateAndTime)();
+
+  @override
+  Set<Column> get primaryKey => <Column>{tmdbId, mediaType};
+}
+
 MediaTitle _rowToTitle(Title row) {
   final List<dynamic> genreJson =
       jsonDecode(row.genres) as List<dynamic>? ?? <dynamic>[];
@@ -110,14 +127,16 @@ MediaFile _rowToFile(DbMediaFile row) {
   );
 }
 
-@DriftDatabase(tables: <Type>[Titles, MediaFiles, PlaybackProgressRows])
+@DriftDatabase(
+  tables: <Type>[Titles, MediaFiles, PlaybackProgressRows, WatchlistRows],
+)
 class LibraryDatabase extends _$LibraryDatabase {
   LibraryDatabase() : super(driftDatabase(name: 'netflux-library'));
 
   LibraryDatabase.forTesting(super.executor);
 
   @override
-  int get schemaVersion => 2;
+  int get schemaVersion => 3;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -125,6 +144,9 @@ class LibraryDatabase extends _$LibraryDatabase {
         onUpgrade: (Migrator m, int from, int to) async {
           if (from < 2) {
             await m.createTable(playbackProgressRows);
+          }
+          if (from < 3) {
+            await m.createTable(watchlistRows);
           }
         },
       );
@@ -266,6 +288,40 @@ class LibraryDatabase extends _$LibraryDatabase {
           (PlaybackProgressRows t) => t.mediaFileId.equals(mediaFileId),
         ))
         .go();
+  }
+
+  Future<List<DbWatchlistEntry>> allWatchlistEntries() async {
+    final List<DbWatchlistEntry> rows = await (select(watchlistRows)
+          ..orderBy(<OrderClauseGenerator<WatchlistRows>>[
+            (WatchlistRows t) => OrderingTerm.desc(t.addedAt),
+          ]))
+        .get();
+    return rows;
+  }
+
+  Future<void> upsertWatchlistEntry(
+    WatchlistRowsCompanion companion,
+  ) async {
+    await into(watchlistRows).insertOnConflictUpdate(companion);
+  }
+
+  Future<void> removeWatchlistEntry(int tmdbId, String mediaType) async {
+    await (delete(watchlistRows)..where(
+          (WatchlistRows t) =>
+              t.tmdbId.equals(tmdbId) & t.mediaType.equals(mediaType),
+        ))
+        .go();
+  }
+
+  Future<bool> isWatchlisted(int tmdbId, String mediaType) async {
+    final DbWatchlistEntry? row = await (select(watchlistRows)
+          ..where(
+            (WatchlistRows t) =>
+                t.tmdbId.equals(tmdbId) & t.mediaType.equals(mediaType),
+          )
+          ..limit(1))
+        .getSingleOrNull();
+    return row != null;
   }
 }
 

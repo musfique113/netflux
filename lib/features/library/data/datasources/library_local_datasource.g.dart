@@ -1522,6 +1522,369 @@ class PlaybackProgressRowsCompanion
   }
 }
 
+class $WatchlistRowsTable extends WatchlistRows
+    with TableInfo<$WatchlistRowsTable, DbWatchlistEntry> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $WatchlistRowsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _tmdbIdMeta = const VerificationMeta('tmdbId');
+  @override
+  late final GeneratedColumn<int> tmdbId = GeneratedColumn<int>(
+    'tmdb_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _mediaTypeMeta = const VerificationMeta(
+    'mediaType',
+  );
+  @override
+  late final GeneratedColumn<String> mediaType = GeneratedColumn<String>(
+    'media_type',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _titleMeta = const VerificationMeta('title');
+  @override
+  late final GeneratedColumn<String> title = GeneratedColumn<String>(
+    'title',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _posterUrlMeta = const VerificationMeta(
+    'posterUrl',
+  );
+  @override
+  late final GeneratedColumn<String> posterUrl = GeneratedColumn<String>(
+    'poster_url',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _addedAtMeta = const VerificationMeta(
+    'addedAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> addedAt = GeneratedColumn<DateTime>(
+    'added_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: false,
+    defaultValue: currentDateAndTime,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    tmdbId,
+    mediaType,
+    title,
+    posterUrl,
+    addedAt,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'watchlist_rows';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<DbWatchlistEntry> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('tmdb_id')) {
+      context.handle(
+        _tmdbIdMeta,
+        tmdbId.isAcceptableOrUnknown(data['tmdb_id']!, _tmdbIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_tmdbIdMeta);
+    }
+    if (data.containsKey('media_type')) {
+      context.handle(
+        _mediaTypeMeta,
+        mediaType.isAcceptableOrUnknown(data['media_type']!, _mediaTypeMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_mediaTypeMeta);
+    }
+    if (data.containsKey('title')) {
+      context.handle(
+        _titleMeta,
+        title.isAcceptableOrUnknown(data['title']!, _titleMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_titleMeta);
+    }
+    if (data.containsKey('poster_url')) {
+      context.handle(
+        _posterUrlMeta,
+        posterUrl.isAcceptableOrUnknown(data['poster_url']!, _posterUrlMeta),
+      );
+    }
+    if (data.containsKey('added_at')) {
+      context.handle(
+        _addedAtMeta,
+        addedAt.isAcceptableOrUnknown(data['added_at']!, _addedAtMeta),
+      );
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {tmdbId, mediaType};
+  @override
+  DbWatchlistEntry map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return DbWatchlistEntry(
+      tmdbId: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}tmdb_id'],
+      )!,
+      mediaType: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}media_type'],
+      )!,
+      title: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}title'],
+      )!,
+      posterUrl: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}poster_url'],
+      ),
+      addedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}added_at'],
+      )!,
+    );
+  }
+
+  @override
+  $WatchlistRowsTable createAlias(String alias) {
+    return $WatchlistRowsTable(attachedDatabase, alias);
+  }
+}
+
+class DbWatchlistEntry extends DataClass
+    implements Insertable<DbWatchlistEntry> {
+  final int tmdbId;
+  final String mediaType;
+  final String title;
+  final String? posterUrl;
+  final DateTime addedAt;
+  const DbWatchlistEntry({
+    required this.tmdbId,
+    required this.mediaType,
+    required this.title,
+    this.posterUrl,
+    required this.addedAt,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['tmdb_id'] = Variable<int>(tmdbId);
+    map['media_type'] = Variable<String>(mediaType);
+    map['title'] = Variable<String>(title);
+    if (!nullToAbsent || posterUrl != null) {
+      map['poster_url'] = Variable<String>(posterUrl);
+    }
+    map['added_at'] = Variable<DateTime>(addedAt);
+    return map;
+  }
+
+  WatchlistRowsCompanion toCompanion(bool nullToAbsent) {
+    return WatchlistRowsCompanion(
+      tmdbId: Value(tmdbId),
+      mediaType: Value(mediaType),
+      title: Value(title),
+      posterUrl: posterUrl == null && nullToAbsent
+          ? const Value.absent()
+          : Value(posterUrl),
+      addedAt: Value(addedAt),
+    );
+  }
+
+  factory DbWatchlistEntry.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return DbWatchlistEntry(
+      tmdbId: serializer.fromJson<int>(json['tmdbId']),
+      mediaType: serializer.fromJson<String>(json['mediaType']),
+      title: serializer.fromJson<String>(json['title']),
+      posterUrl: serializer.fromJson<String?>(json['posterUrl']),
+      addedAt: serializer.fromJson<DateTime>(json['addedAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'tmdbId': serializer.toJson<int>(tmdbId),
+      'mediaType': serializer.toJson<String>(mediaType),
+      'title': serializer.toJson<String>(title),
+      'posterUrl': serializer.toJson<String?>(posterUrl),
+      'addedAt': serializer.toJson<DateTime>(addedAt),
+    };
+  }
+
+  DbWatchlistEntry copyWith({
+    int? tmdbId,
+    String? mediaType,
+    String? title,
+    Value<String?> posterUrl = const Value.absent(),
+    DateTime? addedAt,
+  }) => DbWatchlistEntry(
+    tmdbId: tmdbId ?? this.tmdbId,
+    mediaType: mediaType ?? this.mediaType,
+    title: title ?? this.title,
+    posterUrl: posterUrl.present ? posterUrl.value : this.posterUrl,
+    addedAt: addedAt ?? this.addedAt,
+  );
+  DbWatchlistEntry copyWithCompanion(WatchlistRowsCompanion data) {
+    return DbWatchlistEntry(
+      tmdbId: data.tmdbId.present ? data.tmdbId.value : this.tmdbId,
+      mediaType: data.mediaType.present ? data.mediaType.value : this.mediaType,
+      title: data.title.present ? data.title.value : this.title,
+      posterUrl: data.posterUrl.present ? data.posterUrl.value : this.posterUrl,
+      addedAt: data.addedAt.present ? data.addedAt.value : this.addedAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('DbWatchlistEntry(')
+          ..write('tmdbId: $tmdbId, ')
+          ..write('mediaType: $mediaType, ')
+          ..write('title: $title, ')
+          ..write('posterUrl: $posterUrl, ')
+          ..write('addedAt: $addedAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(tmdbId, mediaType, title, posterUrl, addedAt);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is DbWatchlistEntry &&
+          other.tmdbId == this.tmdbId &&
+          other.mediaType == this.mediaType &&
+          other.title == this.title &&
+          other.posterUrl == this.posterUrl &&
+          other.addedAt == this.addedAt);
+}
+
+class WatchlistRowsCompanion extends UpdateCompanion<DbWatchlistEntry> {
+  final Value<int> tmdbId;
+  final Value<String> mediaType;
+  final Value<String> title;
+  final Value<String?> posterUrl;
+  final Value<DateTime> addedAt;
+  final Value<int> rowid;
+  const WatchlistRowsCompanion({
+    this.tmdbId = const Value.absent(),
+    this.mediaType = const Value.absent(),
+    this.title = const Value.absent(),
+    this.posterUrl = const Value.absent(),
+    this.addedAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  WatchlistRowsCompanion.insert({
+    required int tmdbId,
+    required String mediaType,
+    required String title,
+    this.posterUrl = const Value.absent(),
+    this.addedAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  }) : tmdbId = Value(tmdbId),
+       mediaType = Value(mediaType),
+       title = Value(title);
+  static Insertable<DbWatchlistEntry> custom({
+    Expression<int>? tmdbId,
+    Expression<String>? mediaType,
+    Expression<String>? title,
+    Expression<String>? posterUrl,
+    Expression<DateTime>? addedAt,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (tmdbId != null) 'tmdb_id': tmdbId,
+      if (mediaType != null) 'media_type': mediaType,
+      if (title != null) 'title': title,
+      if (posterUrl != null) 'poster_url': posterUrl,
+      if (addedAt != null) 'added_at': addedAt,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  WatchlistRowsCompanion copyWith({
+    Value<int>? tmdbId,
+    Value<String>? mediaType,
+    Value<String>? title,
+    Value<String?>? posterUrl,
+    Value<DateTime>? addedAt,
+    Value<int>? rowid,
+  }) {
+    return WatchlistRowsCompanion(
+      tmdbId: tmdbId ?? this.tmdbId,
+      mediaType: mediaType ?? this.mediaType,
+      title: title ?? this.title,
+      posterUrl: posterUrl ?? this.posterUrl,
+      addedAt: addedAt ?? this.addedAt,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (tmdbId.present) {
+      map['tmdb_id'] = Variable<int>(tmdbId.value);
+    }
+    if (mediaType.present) {
+      map['media_type'] = Variable<String>(mediaType.value);
+    }
+    if (title.present) {
+      map['title'] = Variable<String>(title.value);
+    }
+    if (posterUrl.present) {
+      map['poster_url'] = Variable<String>(posterUrl.value);
+    }
+    if (addedAt.present) {
+      map['added_at'] = Variable<DateTime>(addedAt.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('WatchlistRowsCompanion(')
+          ..write('tmdbId: $tmdbId, ')
+          ..write('mediaType: $mediaType, ')
+          ..write('title: $title, ')
+          ..write('posterUrl: $posterUrl, ')
+          ..write('addedAt: $addedAt, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
 abstract class _$LibraryDatabase extends GeneratedDatabase {
   _$LibraryDatabase(QueryExecutor e) : super(e);
   $LibraryDatabaseManager get managers => $LibraryDatabaseManager(this);
@@ -1529,6 +1892,7 @@ abstract class _$LibraryDatabase extends GeneratedDatabase {
   late final $MediaFilesTable mediaFiles = $MediaFilesTable(this);
   late final $PlaybackProgressRowsTable playbackProgressRows =
       $PlaybackProgressRowsTable(this);
+  late final $WatchlistRowsTable watchlistRows = $WatchlistRowsTable(this);
   @override
   Iterable<TableInfo<Table, Object?>> get allTables =>
       allSchemaEntities.whereType<TableInfo<Table, Object?>>();
@@ -1537,6 +1901,7 @@ abstract class _$LibraryDatabase extends GeneratedDatabase {
     titles,
     mediaFiles,
     playbackProgressRows,
+    watchlistRows,
   ];
 }
 
@@ -2541,6 +2906,225 @@ typedef $$PlaybackProgressRowsTableProcessedTableManager =
       DbPlaybackProgress,
       PrefetchHooks Function()
     >;
+typedef $$WatchlistRowsTableCreateCompanionBuilder =
+    WatchlistRowsCompanion Function({
+      required int tmdbId,
+      required String mediaType,
+      required String title,
+      Value<String?> posterUrl,
+      Value<DateTime> addedAt,
+      Value<int> rowid,
+    });
+typedef $$WatchlistRowsTableUpdateCompanionBuilder =
+    WatchlistRowsCompanion Function({
+      Value<int> tmdbId,
+      Value<String> mediaType,
+      Value<String> title,
+      Value<String?> posterUrl,
+      Value<DateTime> addedAt,
+      Value<int> rowid,
+    });
+
+class $$WatchlistRowsTableFilterComposer
+    extends Composer<_$LibraryDatabase, $WatchlistRowsTable> {
+  $$WatchlistRowsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<int> get tmdbId => $composableBuilder(
+    column: $table.tmdbId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get mediaType => $composableBuilder(
+    column: $table.mediaType,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get title => $composableBuilder(
+    column: $table.title,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get posterUrl => $composableBuilder(
+    column: $table.posterUrl,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get addedAt => $composableBuilder(
+    column: $table.addedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$WatchlistRowsTableOrderingComposer
+    extends Composer<_$LibraryDatabase, $WatchlistRowsTable> {
+  $$WatchlistRowsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<int> get tmdbId => $composableBuilder(
+    column: $table.tmdbId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get mediaType => $composableBuilder(
+    column: $table.mediaType,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get title => $composableBuilder(
+    column: $table.title,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get posterUrl => $composableBuilder(
+    column: $table.posterUrl,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get addedAt => $composableBuilder(
+    column: $table.addedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$WatchlistRowsTableAnnotationComposer
+    extends Composer<_$LibraryDatabase, $WatchlistRowsTable> {
+  $$WatchlistRowsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<int> get tmdbId =>
+      $composableBuilder(column: $table.tmdbId, builder: (column) => column);
+
+  GeneratedColumn<String> get mediaType =>
+      $composableBuilder(column: $table.mediaType, builder: (column) => column);
+
+  GeneratedColumn<String> get title =>
+      $composableBuilder(column: $table.title, builder: (column) => column);
+
+  GeneratedColumn<String> get posterUrl =>
+      $composableBuilder(column: $table.posterUrl, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get addedAt =>
+      $composableBuilder(column: $table.addedAt, builder: (column) => column);
+}
+
+class $$WatchlistRowsTableTableManager
+    extends
+        RootTableManager<
+          _$LibraryDatabase,
+          $WatchlistRowsTable,
+          DbWatchlistEntry,
+          $$WatchlistRowsTableFilterComposer,
+          $$WatchlistRowsTableOrderingComposer,
+          $$WatchlistRowsTableAnnotationComposer,
+          $$WatchlistRowsTableCreateCompanionBuilder,
+          $$WatchlistRowsTableUpdateCompanionBuilder,
+          (
+            DbWatchlistEntry,
+            BaseReferences<
+              _$LibraryDatabase,
+              $WatchlistRowsTable,
+              DbWatchlistEntry
+            >,
+          ),
+          DbWatchlistEntry,
+          PrefetchHooks Function()
+        > {
+  $$WatchlistRowsTableTableManager(
+    _$LibraryDatabase db,
+    $WatchlistRowsTable table,
+  ) : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$WatchlistRowsTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$WatchlistRowsTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$WatchlistRowsTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<int> tmdbId = const Value.absent(),
+                Value<String> mediaType = const Value.absent(),
+                Value<String> title = const Value.absent(),
+                Value<String?> posterUrl = const Value.absent(),
+                Value<DateTime> addedAt = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => WatchlistRowsCompanion(
+                tmdbId: tmdbId,
+                mediaType: mediaType,
+                title: title,
+                posterUrl: posterUrl,
+                addedAt: addedAt,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required int tmdbId,
+                required String mediaType,
+                required String title,
+                Value<String?> posterUrl = const Value.absent(),
+                Value<DateTime> addedAt = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => WatchlistRowsCompanion.insert(
+                tmdbId: tmdbId,
+                mediaType: mediaType,
+                title: title,
+                posterUrl: posterUrl,
+                addedAt: addedAt,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$WatchlistRowsTable, DbWatchlistEntry>(table),
+                  BaseReferences<
+                    _$LibraryDatabase,
+                    $WatchlistRowsTable,
+                    DbWatchlistEntry
+                  >(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$WatchlistRowsTableProcessedTableManager =
+    ProcessedTableManager<
+      _$LibraryDatabase,
+      $WatchlistRowsTable,
+      DbWatchlistEntry,
+      $$WatchlistRowsTableFilterComposer,
+      $$WatchlistRowsTableOrderingComposer,
+      $$WatchlistRowsTableAnnotationComposer,
+      $$WatchlistRowsTableCreateCompanionBuilder,
+      $$WatchlistRowsTableUpdateCompanionBuilder,
+      (
+        DbWatchlistEntry,
+        BaseReferences<
+          _$LibraryDatabase,
+          $WatchlistRowsTable,
+          DbWatchlistEntry
+        >,
+      ),
+      DbWatchlistEntry,
+      PrefetchHooks Function()
+    >;
 
 class $LibraryDatabaseManager {
   final _$LibraryDatabase _db;
@@ -2551,4 +3135,6 @@ class $LibraryDatabaseManager {
       $$MediaFilesTableTableManager(_db, _db.mediaFiles);
   $$PlaybackProgressRowsTableTableManager get playbackProgressRows =>
       $$PlaybackProgressRowsTableTableManager(_db, _db.playbackProgressRows);
+  $$WatchlistRowsTableTableManager get watchlistRows =>
+      $$WatchlistRowsTableTableManager(_db, _db.watchlistRows);
 }

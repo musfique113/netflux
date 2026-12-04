@@ -3,7 +3,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../features/library/domain/entities/media_title.dart';
-import '../providers/shell_providers.dart';
+import '../../../features/watchlist/domain/entities/watchlist_entry.dart';
+import '../../../features/watchlist/presentation/providers/watchlist_providers.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_spacing.dart';
 import '../theme/app_text_styles.dart';
@@ -18,7 +19,14 @@ class HeroBanner extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final bool saved = ref.watch(myListProvider).contains(title.id);
+    final List<WatchlistEntry> entries =
+        ref.watch(watchlistProvider).value ?? <WatchlistEntry>[];
+    final bool saved = title.tmdbId != null &&
+        entries.any(
+          (WatchlistEntry entry) =>
+              entry.tmdbId == title.tmdbId &&
+              entry.mediaType == title.mediaType,
+        );
     final String meta = <String>[
       if (title.year != null) title.year.toString(),
       if (title.genre.isNotEmpty) title.genre,
@@ -89,34 +97,37 @@ class HeroBanner extends ConsumerWidget {
                   const SizedBox(height: AppSpacing.md),
                   Row(
                     children: <Widget>[
-                      ElevatedButton.icon(
-                        onPressed: () =>
-                            ref.read(myListProvider.notifier).toggle(title.id),
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: saved
-                              ? AppColors.card
-                              : AppColors.accent,
-                          foregroundColor: AppColors.primaryText,
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: AppSpacing.lg,
-                            vertical: AppSpacing.md,
-                          ),
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(
-                              AppSpacing.radiusMd,
+                      if (title.tmdbId != null)
+                        ElevatedButton.icon(
+                          onPressed: () => ref
+                              .read(watchlistProvider.notifier)
+                              .toggle(title),
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: saved
+                                ? AppColors.card
+                                : AppColors.accent,
+                            foregroundColor: AppColors.primaryText,
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: AppSpacing.lg,
+                              vertical: AppSpacing.md,
+                            ),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(
+                                AppSpacing.radiusMd,
+                              ),
                             ),
                           ),
+                          icon: Icon(
+                            saved ? Icons.check : Icons.add,
+                            size: 18,
+                          ),
+                          label: Text(
+                            saved ? 'In My List' : 'My List',
+                            style: AppTextStyles.button,
+                          ),
                         ),
-                        icon: Icon(
-                          saved ? Icons.check : Icons.add,
-                          size: 18,
-                        ),
-                        label: Text(
-                          saved ? 'In My List' : 'My List',
-                          style: AppTextStyles.button,
-                        ),
-                      ),
-                      const SizedBox(width: AppSpacing.md),
+                      if (title.tmdbId != null)
+                        const SizedBox(width: AppSpacing.md),
                       OutlinedButton(
                         onPressed: () => showTitleDetails(context, title),
                         style: OutlinedButton.styleFrom(

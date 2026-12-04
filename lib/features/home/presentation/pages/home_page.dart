@@ -8,8 +8,9 @@ import '../../../library/presentation/providers/library_providers.dart';
 import '../../../playback/domain/entities/continue_watching_item.dart';
 import '../../../playback/presentation/pages/player_page.dart';
 import '../../../playback/presentation/providers/player_providers.dart';
+import '../../../watchlist/domain/entities/watchlist_entry.dart';
+import '../../../watchlist/presentation/providers/watchlist_providers.dart';
 import '../../../../core/constants/demo_titles.dart';
-import '../../../../core/providers/shell_providers.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/theme/app_text_styles.dart';
@@ -37,15 +38,9 @@ class HomePage extends ConsumerWidget {
     final List<MediaTitle> library = libraryAsync.value ?? <MediaTitle>[];
     final List<ContinueWatchingItem> continueWatching =
         ref.watch(continueWatchingProvider).value ?? <ContinueWatchingItem>[];
-    final Set<String> savedIds = ref.watch(myListProvider);
-    final Map<String, MediaTitle> lookup = <String, MediaTitle>{
-      for (final MediaTitle title in demoTitlesAsMedia()) title.id: title,
-      for (final MediaTitle title in trending) title.id: title,
-      for (final MediaTitle title in library) title.id: title,
-    };
-    final List<MediaTitle> myList = savedIds
-        .map((String id) => lookup[id])
-        .whereType<MediaTitle>()
+    final List<MediaTitle> myList = (ref.watch(watchlistProvider).value ??
+            <WatchlistEntry>[])
+        .map((WatchlistEntry entry) => entry.toMediaTitle())
         .toList();
     return CustomScrollView(
       slivers: <Widget>[

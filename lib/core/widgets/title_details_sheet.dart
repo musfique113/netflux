@@ -8,7 +8,8 @@ import '../../../features/library/domain/entities/media_title.dart';
 import '../../../features/library/presentation/providers/library_providers.dart';
 import '../../../features/playback/presentation/pages/player_page.dart';
 import '../../../features/playback/presentation/providers/player_providers.dart';
-import '../providers/shell_providers.dart';
+import '../../../features/watchlist/domain/entities/watchlist_entry.dart';
+import '../../../features/watchlist/presentation/providers/watchlist_providers.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_spacing.dart';
 import '../theme/app_text_styles.dart';
@@ -48,7 +49,14 @@ class TitleDetailsSheet extends ConsumerWidget {
               )
               .value ??
           title;
-    final bool saved = ref.watch(myListProvider).contains(title.id);
+    final List<WatchlistEntry> entries =
+        ref.watch(watchlistProvider).value ?? <WatchlistEntry>[];
+    final bool saved = title.tmdbId != null &&
+        entries.any(
+          (WatchlistEntry entry) =>
+              entry.tmdbId == title.tmdbId &&
+              entry.mediaType == title.mediaType,
+        );
     final String meta = <String>[
       if (display.year != null) display.year.toString(),
       if (display.genre.isNotEmpty) display.genre,
@@ -147,26 +155,29 @@ class TitleDetailsSheet extends ConsumerWidget {
             if (title.dbId != null)
               _PlaySection(dbId: title.dbId!, title: display),
             if (title.dbId != null) const SizedBox(height: AppSpacing.md),
-            SizedBox(
-              width: double.infinity,
-              child: ElevatedButton.icon(
-                onPressed: () =>
-                    ref.read(myListProvider.notifier).toggle(title.id),
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: saved ? AppColors.card : AppColors.accent,
-                  foregroundColor: AppColors.primaryText,
-                  padding: const EdgeInsets.symmetric(vertical: AppSpacing.md),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(AppSpacing.radiusMd),
+            if (title.tmdbId != null)
+              SizedBox(
+                width: double.infinity,
+                child: ElevatedButton.icon(
+                  onPressed: () => ref
+                      .read(watchlistProvider.notifier)
+                      .toggle(title),
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: saved ? AppColors.card : AppColors.accent,
+                    foregroundColor: AppColors.primaryText,
+                    padding:
+                        const EdgeInsets.symmetric(vertical: AppSpacing.md),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(AppSpacing.radiusMd),
+                    ),
+                  ),
+                  icon: Icon(saved ? Icons.check : Icons.add, size: 18),
+                  label: Text(
+                    saved ? 'In My List' : 'Add to My List',
+                    style: AppTextStyles.button,
                   ),
                 ),
-                icon: Icon(saved ? Icons.check : Icons.add, size: 18),
-                label: Text(
-                  saved ? 'In My List' : 'Add to My List',
-                  style: AppTextStyles.button,
-                ),
               ),
-            ),
             if (_isDemo) ...<Widget>[
               const SizedBox(height: AppSpacing.md),
               const Text(
